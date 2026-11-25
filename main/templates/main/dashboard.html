@@ -10,6 +10,63 @@
 
 <style>
 
+    /* Sidebar Scroll & Hover Stabilization */
+    .db-sidebar {
+        width: 220px !important;
+        background: #1A1A2E !important;
+        padding: 16px 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+
+    .db-sidebar::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    .db-sidebar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .db-sidebar::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+    }
+
+    .db-sidebar::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.35);
+    }
+
+    .db-sidebar-logo {
+        padding: 0 20px 14px !important;
+        margin-bottom: 8px !important;
+    }
+
+    .db-sidebar-section {
+        padding: 10px 20px 4px !important;
+    }
+
+    .db-sidebar-item {
+        padding: 9px 20px !important;
+        box-sizing: border-box !important;
+        transform: none !important;
+        transition: all 0.2s ease !important;
+    }
+
+    .db-sidebar-item:hover {
+        transform: none !important;
+        padding-left: 23px !important;
+        color: #fff !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .db-sidebar-item.active {
+        padding-left: 20px !important;
+        transform: none !important;
+    }
+
     .pending-badge {
 
         background: #fff3e0;

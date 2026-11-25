@@ -6,22 +6,43 @@
 .db-sidebar {
     width: 220px;
     background: #1A1A2E;
-    padding: 24px 0;
+    padding: 16px 0;
     flex-shrink: 0;
     position: sticky;
     top: 64px;
     height: calc(100vh - 64px);
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.db-sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.db-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.db-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+}
+
+.db-sidebar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
 }
 
 .db-sidebar-logo {
     font-family: "Fredoka One", cursive;
     font-size: 1.3rem;
-    padding: 0 20px 20px;
+    padding: 0 20px 14px;
     border-bottom: 1px solid #1a4a2a;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     background: linear-gradient(90deg, #ffd93d, #2ecc71);
     background-clip: text;
     -webkit-background-clip: text;
@@ -32,7 +53,7 @@
     font-size: 0.7rem;
     color: #3a6a3a;
     text-transform: uppercase;
-    padding: 14px 20px 5px;
+    padding: 10px 20px 4px;
     letter-spacing: 1px;
     font-weight: 800;
 }
@@ -41,25 +62,27 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 11px 20px;
+    padding: 9px 20px;
     font-size: 0.88rem;
     font-weight: 700;
     color: #7aaa7a;
     text-decoration: none;
     border-left: 3px solid transparent;
-    transition: all 0.2s;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
 }
 
 .db-sidebar-item:hover {
     color: #fff;
     background: rgba(255, 255, 255, 0.08);
-    transform: scale(1.02);
+    padding-left: 23px;
 }
 
 .db-sidebar-item.active {
     color: #2ecc71;
     background: rgba(46, 204, 113, 0.15);
     border-left: 3px solid #2ecc71;
+    padding-left: 20px;
 }
 
 .db-main {
