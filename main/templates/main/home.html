@@ -234,10 +234,21 @@
         text-decoration: underline;
     }
 
-    /* Student Landing Page Floating Activity Circle Widget (above Press me!) */
+    /* Student Landing Page Floating Activity Circle Widget (viewport-fixed below Press me!) */
+    {% if user.is_authenticated and pending_mini_activities %}
+    .explore-circle-trigger {
+        bottom: 98px !important;
+    }
+    @media (max-width: 768px) {
+        .explore-circle-trigger {
+            bottom: 84px !important;
+        }
+    }
+    {% endif %}
+
     .activity-floating-widget {
         position: fixed;
-        bottom: 98px;
+        bottom: 24px;
         right: 24px;
         z-index: 1060;
         display: flex;
@@ -347,7 +358,7 @@
 
     @media (max-width: 768px) {
         .activity-floating-widget {
-            bottom: 82px;
+            bottom: 18px;
             right: 18px;
             gap: 8px;
         }
@@ -366,27 +377,6 @@
 {% block content %}
 
 <section class="hero">
-    {% if user.is_authenticated and pending_mini_activities %}
-    {% with first_act=pending_mini_activities.0 %}
-    <a href="{% if pending_mini_activities|length == 1 %}{% url 'mini_activity_detail' first_act.pk %}{% else %}{% url 'student_my_activities' %}{% endif %}"
-       class="activity-floating-widget" id="teacher-activity-widget"
-       aria-label="Teacher {{ first_act.teacher_display_name }} posted new activity just for you">
-        <span class="activity-floating-subtitle">
-            Teacher {{ first_act.teacher_display_name }} posted a new activity just for you!
-        </span>
-        <span class="activity-floating-circle">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
-                <rect x="9" y="3" width="6" height="4" rx="1"></rect>
-                <path d="M9 14l2 2 4-4"></path>
-            </svg>
-            {% if pending_mini_activities|length > 1 %}
-            <span class="activity-floating-count">{{ pending_mini_activities|length }}</span>
-            {% endif %}
-        </span>
-    </a>
-    {% endwith %}
-    {% endif %}
 
     <div class="hero-content">
         <h1 class="hero-title">
@@ -447,6 +437,30 @@
 </div>
 {% endif %}
 
+{% endblock %}
+
+{% block floating_widgets %}
+    {% if user.is_authenticated and pending_mini_activities %}
+    {% with first_act=pending_mini_activities.0 %}
+    <a href="{% if pending_mini_activities|length == 1 %}{% url 'mini_activity_detail' first_act.pk %}{% else %}{% url 'student_my_activities' %}{% endif %}"
+       class="activity-floating-widget" id="teacher-activity-widget"
+       aria-label="Teacher {{ first_act.teacher_display_name }} posted new activity just for you">
+        <span class="activity-floating-subtitle">
+            Teacher {{ first_act.teacher_display_name }} posted a new activity just for you!
+        </span>
+        <span class="activity-floating-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                <path d="M9 14l2 2 4-4"></path>
+            </svg>
+            {% if pending_mini_activities|length > 1 %}
+            <span class="activity-floating-count">{{ pending_mini_activities|length }}</span>
+            {% endif %}
+        </span>
+    </a>
+    {% endwith %}
+    {% endif %}
 {% endblock %}
 
 {% block scripts %}

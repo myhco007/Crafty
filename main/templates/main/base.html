@@ -37,7 +37,7 @@
             align-items: center;
             gap: 14px;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
-            z-index: 1050;
+            z-index: 1070;
             transition: opacity 0.25s ease, transform 0.25s ease;
             max-width: 95vw;
             box-sizing: border-box;
@@ -379,6 +379,8 @@
         {% block content %}{% endblock %}
         {% block footer %}{% endblock %}
     </div>
+
+    {% block floating_widgets %}{% endblock %}
 
     {% if user.is_authenticated %}
     {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'about' or request.resolver_match.url_name == 'announcement_list' or request.resolver_match.url_name == 'calendar' or request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'edit_profile' or request.resolver_match.url_name == 'explore_subjects' %}
