@@ -969,8 +969,9 @@ class MiniActivityTests(TestCase):
         self.client.force_login(self.student_match)
         home_resp = self.client.get(reverse('home'))
         self.assertEqual(home_resp.status_code, 200)
-        self.assertContains(home_resp, 'Teacher Elena Cruz has posted a new activity just for you!')
-        self.assertContains(home_resp, 'Paper Butterfly Origami v2')
+        self.assertContains(home_resp, 'id="teacher-activity-widget"')
+        self.assertContains(home_resp, 'Teacher Elena Cruz posted a new activity just for you!')
+        self.assertContains(home_resp, reverse('mini_activity_detail', kwargs={'pk': activity.pk}))
 
         profile_resp = self.client.get(reverse('profile'))
         self.assertEqual(profile_resp.status_code, 200)
@@ -980,7 +981,8 @@ class MiniActivityTests(TestCase):
         self.client.force_login(self.student_other)
         other_home_resp = self.client.get(reverse('home'))
         self.assertEqual(other_home_resp.status_code, 200)
-        self.assertNotContains(other_home_resp, 'Paper Butterfly Origami v2')
+        self.assertNotContains(other_home_resp, 'id="teacher-activity-widget"')
+        self.assertNotContains(other_home_resp, 'posted a new activity just for you!')
 
         # 4. Matching student opens activity detail -> Track Record is recorded
         self.client.force_login(self.student_match)
@@ -1011,7 +1013,8 @@ class MiniActivityTests(TestCase):
         )
 
         home_after_submit = self.client.get(reverse('home'))
-        self.assertNotContains(home_after_submit, 'has posted a new activity just for you!')
+        self.assertNotContains(home_after_submit, 'id="teacher-activity-widget"')
+        self.assertNotContains(home_after_submit, 'posted a new activity just for you!')
 
         # 6. Student resubmits Attempt #2 inside My Activities -> both attempts preserved
         my_act_resp = self.client.get(reverse('student_my_activities'))
