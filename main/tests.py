@@ -276,6 +276,13 @@ class AuditLogTests(TestCase):
         student.profile.save()
 
         self.client.force_login(student)
+        get_response = self.client.get(reverse('edit_profile'))
+        self.assertEqual(get_response.status_code, 200)
+        self.assertContains(get_response, 'id="id_grade_level_display"')
+        self.assertContains(get_response, 'value="Grade 3" readonly disabled')
+        self.assertContains(get_response, 'id="id_section_display"')
+        self.assertContains(get_response, 'value="SMART" readonly disabled')
+
         response = self.client.post(
             reverse('edit_profile'),
             {

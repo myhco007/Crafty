@@ -136,6 +136,20 @@
         background: #1a202c;
     }
 
+    .form-group input.readonly-field {
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+        color: #475569;
+        cursor: not-allowed;
+        font-weight: 700;
+    }
+
+    :root.dark-mode .form-group input.readonly-field {
+        background: #1a202c;
+        border-color: #4a5568;
+        color: #cbd5e0;
+    }
+
     .btn-save {
         background: var(--green);
         color: var(--white);
@@ -388,6 +402,21 @@
                 <div class="form-group">
                     <label for="id_username">Username</label>
                     {{ u_form.username }}
+                </div>
+
+                <div class="form-group">
+                    <label for="id_grade_level_display">Grade Level</label>
+                    <input type="text" id="id_grade_level_display" class="readonly-field"
+                        value="{{ user.profile.grade_level|default:'Not specified' }}" readonly disabled>
+                </div>
+
+                <div class="form-group">
+                    <label for="id_section_display">Section</label>
+                    <input type="text" id="id_section_display" class="readonly-field"
+                        value="{{ user.profile.section|default:'Not specified' }}" readonly disabled>
+                    <small style="color: #64748b; font-size: 0.78rem; margin-top: 6px; display: block;">
+                        * Grade level and section are managed by the admin and update automatically upon promotion.
+                    </small>
                 </div>
 
                 <div class="form-group"
