@@ -108,4 +108,16 @@ urlpatterns = [
 
     # Grade Promotion API
     path('dashboard/promotion/promote/', views.promote_students, name='promote_students'),
+
+    # Teacher Mini Activities CRUD
+    path('dashboard/mini-activities/create/', views.mini_activity_create, name='mini_activity_create'),
+    path('dashboard/mini-activities/<int:pk>/edit/', views.mini_activity_edit, name='mini_activity_edit'),
+    path('dashboard/mini-activities/<int:pk>/archive/', views.mini_activity_archive, name='mini_activity_archive'),
+    path('dashboard/mini-activities/<int:pk>/restore/', views.mini_activity_restore, name='mini_activity_restore'),
+    path('dashboard/mini-activities/<int:pk>/delete/', views.mini_activity_permanent_delete, name='mini_activity_permanent_delete'),
+
+    # Student Mini Activities
+    path('my-activities/', views.student_my_activities, name='student_my_activities'),
+    path('activities/<int:pk>/', views.mini_activity_detail, name='mini_activity_detail'),
+    path('activities/<int:pk>/submit/', views.mini_activity_submit, name='mini_activity_submit'),
 ]

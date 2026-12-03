@@ -1,0 +1,386 @@
+{% extends 'main/base.html' %}
+{% load static %}
+{% block title %}- My Activities{% endblock %}
+
+{% block page_css %}
+<style>
+    .activities-wrap {
+        max-width: 1020px;
+        margin: 40px auto;
+        padding: 0 20px 60px;
+    }
+
+    .activities-hero {
+        background: #ffffff;
+        border-radius: 22px;
+        padding: 28px 32px;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.05);
+        border: 2px solid #dcfce7;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 20px;
+        margin-bottom: 26px;
+    }
+
+    .activities-title {
+        font-family: 'Fredoka One', cursive;
+        font-size: 2rem;
+        color: #166534;
+        margin: 0 0 6px;
+    }
+
+    .activities-sub {
+        color: #475569;
+        font-size: 0.95rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .act-stats {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .act-stat-pill {
+        background: #f0fdf4;
+        border: 1.5px solid #bbf7d0;
+        border-radius: 14px;
+        padding: 10px 18px;
+        text-align: center;
+        min-width: 90px;
+    }
+
+    .act-stat-num {
+        font-family: 'Fredoka One', cursive;
+        font-size: 1.4rem;
+        color: #15803d;
+        line-height: 1.1;
+    }
+
+    .act-stat-lbl {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #64748b;
+        text-transform: uppercase;
+        margin-top: 2px;
+    }
+
+    .act-card {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 24px 28px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+        border: 2px solid #edf2f7;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .act-card:hover {
+        border-color: #bbf7d0;
+        box-shadow: 0 8px 24px rgba(34, 197, 94, 0.09);
+    }
+
+    .act-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+
+    .act-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.78rem;
+        font-weight: 800;
+    }
+
+    .act-badge.pending {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .act-badge.submitted {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .act-badge.pastdue {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .act-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 10px 20px;
+        border-radius: 24px;
+        font-weight: 800;
+        font-size: 0.88rem;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-family: inherit;
+    }
+
+    .act-btn.primary {
+        background: var(--green, #2ecc71);
+        color: #ffffff;
+        box-shadow: 0 3px 10px rgba(46, 204, 113, 0.28);
+    }
+
+    .act-btn.primary:hover {
+        background: #27ae60;
+        transform: translateY(-1px);
+    }
+
+    .act-btn.outline {
+        background: #f0fdf4;
+        color: #15803d;
+        border: 1.5px solid #2ecc71;
+    }
+
+    .act-btn.outline:hover {
+        background: #dcfce7;
+    }
+
+    .sub-history-box {
+        margin-top: 16px;
+        padding: 14px 16px;
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 14px;
+    }
+
+    .sub-history-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid #e2e8f0;
+        flex-wrap: wrap;
+        font-size: 0.86rem;
+    }
+
+    .sub-history-item:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
+
+    :root.dark-mode .activities-hero,
+    :root.dark-mode .act-card {
+        background: #2d3748;
+        border-color: #4a5568;
+        color: #e2e8f0;
+    }
+
+    :root.dark-mode .activities-title {
+        color: #86efac;
+    }
+
+    :root.dark-mode .activities-sub {
+        color: #cbd5e0;
+    }
+
+    :root.dark-mode .sub-history-box {
+        background: #1a202c;
+        border-color: #4a5568;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="activities-wrap">
+    {% if messages %}
+    <div style="margin-bottom: 20px;">
+        {% for message in messages %}
+        <div style="padding: 12px 18px; border-radius: 12px; font-weight: 700; margin-bottom: 8px;
+            {% if message.tags == 'error' %}background: #fee2e2; color: #b91c1c; border: 1.5px solid #fecaca;
+            {% else %}background: #dcfce7; color: #166534; border: 1.5px solid #bbf7d0;{% endif %}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="activities-hero">
+        <div>
+            <a href="{% url 'profile' %}" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 800; color: #16a34a; text-decoration: none; margin-bottom: 8px;">
+                &larr; Back to My Profile
+            </a>
+            <h1 class="activities-title">My Activities</h1>
+            <p class="activities-sub">
+                Mini activities posted by your teachers for
+                <strong>{{ user.profile.grade_level|default:"No Grade" }}{% if user.profile.section %} &bull; Section {{ user.profile.section }}{% endif %}</strong>.
+            </p>
+        </div>
+
+        <div class="act-stats">
+            <div class="act-stat-pill">
+                <div class="act-stat-num" style="color: #d97706;">{{ pending_count }}</div>
+                <div class="act-stat-lbl">Pending</div>
+            </div>
+            <div class="act-stat-pill">
+                <div class="act-stat-num">{{ completed_count }}</div>
+                <div class="act-stat-lbl">Submitted</div>
+            </div>
+            <div class="act-stat-pill">
+                <div class="act-stat-num" style="color: #0284c7;">{{ activities|length }}</div>
+                <div class="act-stat-lbl">Total</div>
+            </div>
+        </div>
+    </div>
+
+    {% for act in activities %}
+    <div class="act-card">
+        <div class="act-card-header">
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                    {% if act.is_submitted %}
+                    <span class="act-badge submitted">Submitted ({{ act.my_submissions|length }} attempt{{ act.my_submissions|length|pluralize }})</span>
+                    {% elif act.is_past_due %}
+                    <span class="act-badge pastdue">Past Due</span>
+                    {% else %}
+                    <span class="act-badge pending">Pending Submission</span>
+                    {% endif %}
+                    <span style="background: #eff6ff; color: #1d4ed8; padding: 4px 10px; border-radius: 16px; font-size: 0.76rem; font-weight: 800;">
+                        {{ act.grade_level }} &bull; {{ act.section }}
+                    </span>
+                </div>
+                <h2 style="margin: 0 0 4px; font-size: 1.35rem; font-weight: 800; color: var(--dark, #1e293b);">{{ act.title }}</h2>
+                <div style="font-size: 0.86rem; color: #64748b; font-weight: 700;">
+                    Posted by <strong>Teacher {{ act.teacher_display_name }}</strong>
+                    &bull; Due: <strong>{{ act.due_date|date:"M d, Y" }} at {{ act.due_time|time:"g:i A" }}</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <a href="{% url 'mini_activity_detail' act.pk %}" class="act-btn outline">
+                    Open Activity
+                </a>
+                <button type="button" class="act-btn primary" onclick="openResubmitModal('{{ act.pk }}', '{{ act.title|escapejs }}', {% if act.is_submitted %}true{% else %}false{% endif %})">
+                    {% if act.is_submitted %}Resubmit Work{% else %}Submit Work{% endif %}
+                </button>
+            </div>
+        </div>
+
+        {% if act.instructions %}
+        <div style="font-size: 0.94rem; color: #475569; line-height: 1.55; margin-bottom: 12px;">
+            {{ act.instructions|linebreaks }}
+        </div>
+        {% endif %}
+
+        {% if act.activity_file %}
+        <div style="margin-bottom: 10px;">
+            <a href="{{ act.activity_file.url }}" target="_blank" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: #f1f5f9; border: 1.5px solid #cbd5e1; color: #1e293b; font-weight: 800; font-size: 0.84rem; text-decoration: none;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                Activity File: {{ act.activity_file_name }}
+            </a>
+        </div>
+        {% endif %}
+
+        {% if act.my_submissions %}
+        <div class="sub-history-box">
+            <div style="font-size: 0.82rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">
+                Your Submission History ({{ act.my_submissions|length }})
+            </div>
+            {% for sub in act.my_submissions %}
+            <div class="sub-history-item">
+                <div>
+                    <span style="background: #dcfce7; color: #15803d; font-weight: 800; font-size: 0.74rem; padding: 2px 8px; border-radius: 10px; margin-right: 6px;">
+                        Attempt #{{ sub.attempt_number }}
+                    </span>
+                    <a href="{{ sub.submitted_file.url }}" target="_blank" style="font-weight: 800; color: #0284c7; text-decoration: none;">
+                        {{ sub.file_name }}
+                    </a>
+                    {% if sub.notes %}
+                    <div style="color: #64748b; font-size: 0.8rem; margin-top: 2px;">Note: {{ sub.notes }}</div>
+                    {% endif %}
+                </div>
+                <div style="color: #64748b; font-size: 0.78rem; font-weight: 700;">
+                    {{ sub.submitted_at|date:"M d, Y • g:i A" }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% empty %}
+    <div class="act-card" style="text-align: center; padding: 50px 24px;">
+        <h3 style="font-family: 'Fredoka One', cursive; color: #475569; margin-bottom: 8px;">No Activities Yet</h3>
+        <p style="color: #64748b; font-size: 0.95rem; margin: 0;">Your teachers haven't posted any mini activities for your grade and section yet.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Submit / Resubmit Modal -->
+<div id="resubmitActivityModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 16px;" onclick="closeResubmitModal()">
+    <div style="background: #ffffff; border-radius: 22px; width: 100%; max-width: 480px; padding: 28px; box-shadow: 0 20px 45px rgba(0,0,0,0.2);" onclick="event.stopPropagation()">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px;">
+            <h2 id="resubmitModalTitle" style="font-family: 'Fredoka One', cursive; font-size: 1.35rem; color: #166534; margin: 0;">Submit Work</h2>
+            <button type="button" onclick="closeResubmitModal()" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 1.1rem; color: #64748b;">&times;</button>
+        </div>
+
+        <form id="resubmitActivityForm" method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="my_activities">
+            <p id="resubmitModalDesc" style="font-size: 0.9rem; color: #475569; margin-bottom: 16px;"></p>
+
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">
+                    Upload Your Work File <span style="color: #ef4444;">*</span>
+                </label>
+                <input type="file" name="submitted_file" required style="width: 100%; padding: 10px; border: 2px dashed #cbd5e1; border-radius: 12px; background: #f8fafc; box-sizing: border-box;">
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">
+                    Notes / Message (Optional)
+                </label>
+                <textarea name="notes" rows="3" placeholder="Add a short message for your teacher..." style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; font-family: inherit; font-size: 0.9rem; box-sizing: border-box;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" onclick="closeResubmitModal()" class="act-btn outline">Cancel</button>
+                <button type="submit" id="resubmitSubmitBtn" class="act-btn primary">Upload &amp; Submit</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openResubmitModal(actId, title, isResubmit) {
+        const modal = document.getElementById('resubmitActivityModal');
+        const form = document.getElementById('resubmitActivityForm');
+        const modalTitle = document.getElementById('resubmitModalTitle');
+        const modalDesc = document.getElementById('resubmitModalDesc');
+        const submitBtn = document.getElementById('resubmitSubmitBtn');
+
+        form.action = `/activities/${actId}/submit/`;
+        if (isResubmit) {
+            modalTitle.textContent = 'Resubmit Work';
+            modalDesc.innerHTML = `Upload a new submission for <strong>${title}</strong>. Your previous submission will still remain visible to your teacher.`;
+            submitBtn.textContent = 'Upload Resubmission';
+        } else {
+            modalTitle.textContent = 'Submit Work';
+            modalDesc.innerHTML = `Upload your completed work for <strong>${title}</strong>.`;
+            submitBtn.textContent = 'Upload & Submit';
+        }
+        modal.style.display = 'flex';
+    }
+
+    function closeResubmitModal() {
+        document.getElementById('resubmitActivityModal').style.display = 'none';
+    }
+</script>
+{% endblock %}

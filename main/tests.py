@@ -863,6 +863,190 @@ class TeacherCalendarIsolationTests(TestCase):
         self.assertRedirects(edit_resp_admin, '/dashboard/#section-calendar', fetch_redirect_response=False)
 
 
+class MiniActivityTests(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self._media_override = override_settings(MEDIA_ROOT=self._temp_dir.name)
+        self._media_override.enable()
+
+        self.client = Client()
+
+        self.super_admin = User.objects.create_superuser(
+            username='ma_admin',
+            password='super_password123',
+            email='ma_admin@gmail.com',
+        )
+        self.super_admin.profile.role = 'SUPER_ADMIN'
+        self.super_admin.profile.is_approved = True
+        self.super_admin.profile.save()
+
+        self.teacher = User.objects.create_user(
+            username='ma_teacher',
+            password='strong_pass123',
+            email='ma_teacher@gmail.com',
+            first_name='Elena',
+            last_name='Cruz',
+        )
+        self.teacher.profile.role = 'TEACHER'
+        self.teacher.profile.is_approved = True
+        self.teacher.profile.save()
+
+        self.student_match = User.objects.create_user(
+            username='ma_student_match',
+            password='strong_pass123',
+            email='ma_student1@gmail.com',
+            first_name='Mina',
+            last_name='Santos',
+        )
+        self.student_match.profile.role = 'CLIENT'
+        self.student_match.profile.is_approved = True
+        self.student_match.profile.grade_level = 'Grade 4'
+        self.student_match.profile.section = 'RESILIENCE'
+        self.student_match.profile.save()
+
+        self.student_other = User.objects.create_user(
+            username='ma_student_other',
+            password='strong_pass123',
+            email='ma_student2@gmail.com',
+            first_name='Leo',
+            last_name='Reyes',
+        )
+        self.student_other.profile.role = 'CLIENT'
+        self.student_other.profile.is_approved = True
+        self.student_other.profile.grade_level = 'Grade 5'
+        self.student_other.profile.section = 'EAGER'
+        self.student_other.profile.save()
+
+    def tearDown(self):
+        self._media_override.disable()
+        self._temp_dir.cleanup()
+
+    def test_mini_activity_lifecycle_tracking_and_resubmissions(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import MiniActivity, MiniActivitySubmission, MiniActivityTrackRecord
+
+        # 1. Teacher creates a targeted mini activity with file & due date/time
+        self.client.force_login(self.teacher)
+        worksheet = SimpleUploadedFile('butterfly_sheet.pdf', b'%PDF-1.4 worksheet', content_type='application/pdf')
+        create_resp = self.client.post(
+            reverse('mini_activity_create'),
+            {
+                'title': 'Paper Butterfly Origami',
+                'instructions': 'Fold and submit a photo of your butterfly.',
+                'grade_level': 'Grade 4',
+                'section': 'RESILIENCE',
+                'due_date': '2026-12-20',
+                'due_time': '16:30',
+                'activity_file': worksheet,
+            },
+        )
+        self.assertRedirects(create_resp, '/dashboard/#section-mini-activities', fetch_redirect_response=False)
+        activity = MiniActivity.objects.get(title='Paper Butterfly Origami')
+        self.assertEqual(activity.grade_level, 'Grade 4')
+        self.assertEqual(activity.section, 'RESILIENCE')
+        self.assertTrue(activity.activity_file)
+
+        # 2. Teacher edits the mini activity
+        edit_resp = self.client.post(
+            reverse('mini_activity_edit', kwargs={'pk': activity.pk}),
+            {
+                'title': 'Paper Butterfly Origami v2',
+                'instructions': 'Fold cleanly and label colors.',
+                'grade_level': 'Grade 4',
+                'section': 'RESILIENCE',
+                'due_date': '2026-12-21',
+                'due_time': '17:00',
+            },
+        )
+        self.assertRedirects(edit_resp, '/dashboard/#section-mini-activities', fetch_redirect_response=False)
+        activity.refresh_from_db()
+        self.assertEqual(activity.title, 'Paper Butterfly Origami v2')
+
+        # 3. Matching student sees landing notification widget & My Activities button on profile
+        self.client.force_login(self.student_match)
+        home_resp = self.client.get(reverse('home'))
+        self.assertEqual(home_resp.status_code, 200)
+        self.assertContains(home_resp, 'Teacher Elena Cruz has posted a new activity just for you!')
+        self.assertContains(home_resp, 'Paper Butterfly Origami v2')
+
+        profile_resp = self.client.get(reverse('profile'))
+        self.assertEqual(profile_resp.status_code, 200)
+        self.assertContains(profile_resp, 'My Activities')
+
+        # Non-matching student does NOT see the notification widget
+        self.client.force_login(self.student_other)
+        other_home_resp = self.client.get(reverse('home'))
+        self.assertEqual(other_home_resp.status_code, 200)
+        self.assertNotContains(other_home_resp, 'Paper Butterfly Origami v2')
+
+        # 4. Matching student opens activity detail -> Track Record is recorded
+        self.client.force_login(self.student_match)
+        detail_resp = self.client.get(reverse('mini_activity_detail', kwargs={'pk': activity.pk}))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, 'Paper Butterfly Origami v2')
+        track = MiniActivityTrackRecord.objects.get(activity=activity, student=self.student_match)
+        self.assertEqual(track.open_count, 1)
+
+        # Teacher sees open record in dashboard Track Records before submission
+        self.client.force_login(self.teacher)
+        dash_open_resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_open_resp.status_code, 200)
+        self.assertContains(dash_open_resp, 'Opened (1x)')
+        self.assertContains(dash_open_resp, 'Mina Santos')
+
+        # 5. Student submits Attempt #1 -> home notification disappears
+        self.client.force_login(self.student_match)
+        sub_1 = SimpleUploadedFile('attempt1.txt', b'first submission', content_type='text/plain')
+        submit1_resp = self.client.post(
+            reverse('mini_activity_submit', kwargs={'pk': activity.pk}),
+            {'submitted_file': sub_1, 'notes': 'First try'},
+        )
+        self.assertRedirects(
+            submit1_resp,
+            reverse('mini_activity_detail', kwargs={'pk': activity.pk}),
+            fetch_redirect_response=False,
+        )
+
+        home_after_submit = self.client.get(reverse('home'))
+        self.assertNotContains(home_after_submit, 'has posted a new activity just for you!')
+
+        # 6. Student resubmits Attempt #2 inside My Activities -> both attempts preserved
+        my_act_resp = self.client.get(reverse('student_my_activities'))
+        self.assertEqual(my_act_resp.status_code, 200)
+        self.assertContains(my_act_resp, 'Paper Butterfly Origami v2')
+
+        sub_2 = SimpleUploadedFile('attempt2.txt', b'second submission', content_type='text/plain')
+        submit2_resp = self.client.post(
+            reverse('mini_activity_submit', kwargs={'pk': activity.pk}),
+            {'submitted_file': sub_2, 'notes': 'Improved try', 'next': 'my_activities'},
+        )
+        self.assertRedirects(submit2_resp, reverse('student_my_activities'), fetch_redirect_response=False)
+
+        attempts = MiniActivitySubmission.objects.filter(activity=activity, student=self.student_match).order_by('attempt_number')
+        self.assertEqual(attempts.count(), 2)
+        self.assertEqual(list(attempts.values_list('attempt_number', flat=True)), [1, 2])
+        self.assertIn('attempt1', attempts[0].file_name)
+        self.assertIn('attempt2', attempts[1].file_name)
+
+        # Teacher still sees BOTH Attempt #1 and Attempt #2 in dashboard
+        self.client.force_login(self.teacher)
+        dash_teacher = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_teacher.status_code, 200)
+        self.assertContains(dash_teacher, 'Attempt #1')
+        self.assertContains(dash_teacher, 'Attempt #2')
+        self.assertContains(dash_teacher, attempts[0].file_name)
+        self.assertContains(dash_teacher, attempts[1].file_name)
+
+        # Super Admin dashboard also renders cleanly without duplicate IDs
+        self.client.force_login(self.super_admin)
+        dash_admin = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_admin.status_code, 200)
+
+
+
 
 
 

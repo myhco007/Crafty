@@ -658,3 +658,82 @@ class ValidStudent(models.Model):
     def __str__(self):
         return f"{self.lrn_number} - {self.full_name}"
 
+
+class MiniActivity(models.Model):
+    teacher = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_mini_activities')
+    title = models.CharField(max_length=200)
+    instructions = models.TextField(blank=True)
+    activity_file = models.FileField(upload_to='mini_activities/files/', blank=True, null=True)
+    grade_level = models.CharField(max_length=20, choices=STUDENT_GRADE_CHOICES)
+    section = models.CharField(max_length=50)
+    due_date = models.DateField()
+    due_time = models.TimeField()
+    is_archived = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @property
+    def teacher_display_name(self):
+        full = f"{self.teacher.first_name} {self.teacher.last_name}".strip()
+        return full if full else self.teacher.username
+
+    @property
+    def due_datetime(self):
+        import datetime
+        from django.utils import timezone
+        dt = datetime.datetime.combine(self.due_date, self.due_time)
+        if timezone.is_naive(dt):
+            dt = timezone.make_aware(dt, timezone.get_current_timezone())
+        return dt
+
+    @property
+    def is_past_due(self):
+        from django.utils import timezone
+        return timezone.now() > self.due_datetime
+
+    @property
+    def activity_file_name(self):
+        import os
+        return os.path.basename(self.activity_file.name) if self.activity_file else ''
+
+    def __str__(self):
+        return f"{self.title} ({self.grade_level} - {self.section})"
+
+
+class MiniActivityTrackRecord(models.Model):
+    activity = models.ForeignKey(MiniActivity, on_delete=models.CASCADE, related_name='track_records')
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='activity_track_records')
+    open_count = models.PositiveIntegerField(default=1)
+    first_opened_at = models.DateTimeField(auto_now_add=True)
+    last_opened_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('activity', 'student')
+        ordering = ['-last_opened_at']
+
+    def __str__(self):
+        return f"{self.student.username} opened {self.activity.title} ({self.open_count}x)"
+
+
+class MiniActivitySubmission(models.Model):
+    activity = models.ForeignKey(MiniActivity, on_delete=models.CASCADE, related_name='submissions')
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='activity_submissions')
+    submitted_file = models.FileField(upload_to='mini_activities/submissions/')
+    notes = models.TextField(blank=True)
+    attempt_number = models.PositiveIntegerField(default=1)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-submitted_at', '-attempt_number']
+
+    @property
+    def file_name(self):
+        import os
+        return os.path.basename(self.submitted_file.name) if self.submitted_file else ''
+
+    def __str__(self):
+        return f"{self.student.username} - {self.activity.title} (Attempt #{self.attempt_number})"
+

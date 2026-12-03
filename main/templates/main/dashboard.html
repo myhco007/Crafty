@@ -1278,6 +1278,10 @@
 
         {% if role == 'TEACHER' %}
 
+        <a href="#section-mini-activities" data-section="mini-activities" class="db-sidebar-item"
+
+            onclick="showSection('mini-activities'); return false;">Mini Activities</a>
+
         <a href="#section-track-records" data-section="track-records" class="db-sidebar-item"
 
             onclick="showSection('track-records'); return false;">Track Records</a>
@@ -1704,7 +1708,7 @@
 
                 <div style="flex: 1;">
 
-                    <div class="db-stats" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                    <div class="db-stats" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
 
                         <div class="db-stat">
 
@@ -1731,6 +1735,20 @@
                             </div>
 
                             <div class="db-stat-num">{{ my_flipbooks|length }}</div>
+
+                        </div>
+
+                        <div class="db-stat" style="cursor: pointer;" onclick="showSection('mini-activities');">
+
+                            <div class="db-stat-top">
+
+                                <span class="db-stat-lbl">Mini Activities</span>
+
+                                <div class="db-stat-ico" style="background: #dcfce7; color: #16a34a;">📝</div>
+
+                            </div>
+
+                            <div class="db-stat-num">{{ my_mini_activities|length }}</div>
 
                         </div>
 
@@ -3114,7 +3132,7 @@
                 <div>
                     <div class="db-page-badge" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">Analytics</div>
                     <h1 class="db-title" style="margin-top: 4px;">Track Records</h1>
-                    <p class="db-sub">Monitor students viewing and reading your created flipbooks and videos.</p>
+                    <p class="db-sub">Monitor students viewing your flipbooks, videos, and mini activities.</p>
                 </div>
                 
                 <!-- Content Filter & View Toggle -->
@@ -3122,7 +3140,7 @@
                     <div style="display: flex; align-items: center; gap: 8px; background: #fff; padding: 7px 14px; border-radius: 12px; border: 1.5px solid #e2e8f0; box-shadow: 0 2px 5px rgba(0,0,0,0.02);">
                         <span style="font-size: 0.85rem; font-weight: 800; color: #475569;">Filter Content:</span>
                         <select id="trackContentSelect" onchange="filterTrackByContent(this.value)" style="border: none; background: transparent; font-weight: 700; color: #1e293b; font-size: 0.88rem; outline: none; cursor: pointer; max-width: 250px;">
-                            <option value="all">All Content (Flipbooks & Videos)</option>
+                            <option value="all">All Content (Flipbooks, Videos &amp; Activities)</option>
                             {% if my_flipbooks %}
                             <optgroup label="📖 Flipbooks">
                                 {% for fb in my_flipbooks %}
@@ -3134,6 +3152,13 @@
                             <optgroup label="🎬 Videos">
                                 {% for vid in my_videos %}
                                 <option value="video_{{ vid.id }}">🎬 {{ vid.title }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            {% endif %}
+                            {% if my_mini_activities %}
+                            <optgroup label="📝 Mini Activities">
+                                {% for act in my_mini_activities %}
+                                <option value="activity_{{ act.id }}">📝 {{ act.title }}</option>
                                 {% endfor %}
                             </optgroup>
                             {% endif %}
@@ -3268,8 +3293,8 @@
                                     <tbody id="track-tbody-{{ group.slug }}">
                                         {% for rec in group.records %}
                                         <tr class="track-modal-row track-modal-row-{{ group.slug }}" 
-                                            data-content-key="{% if rec.flipbook %}flipbook_{{ rec.flipbook.id }}{% elif rec.video %}video_{{ rec.video.id }}{% endif %}"
-                                            data-search="{{ rec.student.get_full_name|lower }} {{ rec.student.username|lower }} {{ rec.student.profile.lrn_number|default:''|lower }} {% if rec.flipbook %}{{ rec.flipbook.title|lower }}{% elif rec.video %}{{ rec.video.title|lower }}{% endif %}"
+                                            data-content-key="{% if rec.flipbook %}flipbook_{{ rec.flipbook.id }}{% elif rec.video %}video_{{ rec.video.id }}{% elif rec.mini_activity %}activity_{{ rec.mini_activity.id }}{% endif %}"
+                                            data-search="{{ rec.student.get_full_name|lower }} {{ rec.student.username|lower }} {{ rec.student.profile.lrn_number|default:''|lower }} {% if rec.flipbook %}{{ rec.flipbook.title|lower }}{% elif rec.video %}{{ rec.video.title|lower }}{% elif rec.mini_activity %}{{ rec.mini_activity.title|lower }}{% endif %}"
                                             style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
                                             <td style="padding: 10px 14px;">
                                                 <div style="font-weight: 800; color: #1e293b;">
@@ -3303,10 +3328,42 @@
                                                     <span style="background: #fef3c7; color: #d97706; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 0.7rem;">Video</span>
                                                     <span style="font-weight: 700; color: #1e293b; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ rec.video.title }}">{{ rec.video.title }}</span>
                                                 </div>
+                                                {% elif rec.mini_activity %}
+                                                <div style="display: flex; align-items: center; gap: 6px;">
+                                                    <span style="background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 0.7rem;">Mini Activity</span>
+                                                    <span style="font-weight: 700; color: #1e293b; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ rec.mini_activity.title }}">{{ rec.mini_activity.title }}</span>
+                                                </div>
                                                 {% endif %}
                                             </td>
                                             <td style="padding: 10px 14px; text-align: center;">
-                                                {% if rec.is_completed %}
+                                                {% if rec.mini_activity %}
+                                                    {% if rec.submission_count > 0 %}
+                                                    <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;">
+                                                        <span style="background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.75rem;">
+                                                            Submitted ({{ rec.submission_count }})
+                                                        </span>
+                                                        <button type="button" onclick="openSubmissionsDetailModal('{{ rec.mini_activity.title|escapejs }} — {{ rec.student.get_full_name|default:rec.student.username|escapejs }}', 'track-modal-subs-{{ group.slug }}-{{ forloop.counter }}')" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; cursor: pointer;">
+                                                            View Files
+                                                        </button>
+                                                    </div>
+                                                    <div id="track-modal-subs-{{ group.slug }}-{{ forloop.counter }}" style="display: none;">
+                                                        {% for sub in rec.submissions_list %}
+                                                        <div style="padding: 10px 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; margin-bottom: 8px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                                            <div>
+                                                                <span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 800; margin-right: 6px;">Attempt #{{ sub.attempt_number }}</span>
+                                                                <a href="{{ sub.submitted_file.url }}" target="_blank" style="font-weight: 800; color: #0284c7; text-decoration: none;">{{ sub.file_name }}</a>
+                                                                {% if sub.notes %}<div style="font-size: 0.78rem; color: #475569; margin-top: 4px;">Note: {{ sub.notes }}</div>{% endif %}
+                                                            </div>
+                                                            <div style="font-size: 0.75rem; color: #64748b; font-weight: 700;">{{ sub.submitted_at|date:'M d, Y • g:i A' }}</div>
+                                                        </div>
+                                                        {% endfor %}
+                                                    </div>
+                                                    {% else %}
+                                                    <span style="background: #fef3c7; color: #b45309; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
+                                                        Opened ({{ rec.open_count }}x) &bull; Not Submitted
+                                                    </span>
+                                                    {% endif %}
+                                                {% elif rec.is_completed %}
                                                 <span style="background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete
                                                 </span>
@@ -3366,8 +3423,8 @@
                                 {% for rec in track_records %}
                                 <tr class="track-main-row" 
                                     data-grade-cat="{% if rec.student.profile.grade_level %}{{ rec.student.profile.grade_level|slugify|cut:'-' }}{% else %}others{% endif %}"
-                                    data-content-key="{% if rec.flipbook %}flipbook_{{ rec.flipbook.id }}{% elif rec.video %}video_{{ rec.video.id }}{% endif %}"
-                                    data-search="{{ rec.student.get_full_name|lower }} {{ rec.student.username|lower }} {{ rec.student.profile.lrn_number|default:''|lower }} {{ rec.student.profile.grade_level|default:''|lower }} {{ rec.student.profile.section|default:''|lower }} {% if rec.flipbook %}{{ rec.flipbook.title|lower }}{% elif rec.video %}{{ rec.video.title|lower }}{% endif %}"
+                                    data-content-key="{% if rec.flipbook %}flipbook_{{ rec.flipbook.id }}{% elif rec.video %}video_{{ rec.video.id }}{% elif rec.mini_activity %}activity_{{ rec.mini_activity.id }}{% endif %}"
+                                    data-search="{{ rec.student.get_full_name|lower }} {{ rec.student.username|lower }} {{ rec.student.profile.lrn_number|default:''|lower }} {{ rec.student.profile.grade_level|default:''|lower }} {{ rec.student.profile.section|default:''|lower }} {% if rec.flipbook %}{{ rec.flipbook.title|lower }}{% elif rec.video %}{{ rec.video.title|lower }}{% elif rec.mini_activity %}{{ rec.mini_activity.title|lower }}{% endif %}"
                                     style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
                                     <td style="padding: 12px 14px;">
                                         <div style="font-weight: 800; color: #1e293b;">
@@ -3411,10 +3468,42 @@
                                             <span style="background: #fef3c7; color: #d97706; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 0.7rem;">Video</span>
                                             <span style="font-weight: 700; color: #1e293b;" title="{{ rec.video.title }}">{{ rec.video.title }}</span>
                                         </div>
+                                        {% elif rec.mini_activity %}
+                                        <div style="display: flex; align-items: center; gap: 6px;">
+                                            <span style="background: #dcfce7; color: #15803d; padding: 2px 6px; border-radius: 6px; font-weight: 800; font-size: 0.7rem;">Mini Activity</span>
+                                            <span style="font-weight: 700; color: #1e293b;" title="{{ rec.mini_activity.title }}">{{ rec.mini_activity.title }}</span>
+                                        </div>
                                         {% endif %}
                                     </td>
                                     <td style="padding: 12px 14px; text-align: center;">
-                                        {% if rec.is_completed %}
+                                        {% if rec.mini_activity %}
+                                            {% if rec.submission_count > 0 %}
+                                            <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;">
+                                                <span style="background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.75rem;">
+                                                    Submitted ({{ rec.submission_count }})
+                                                </span>
+                                                <button type="button" onclick="openSubmissionsDetailModal('{{ rec.mini_activity.title|escapejs }} — {{ rec.student.get_full_name|default:rec.student.username|escapejs }}', 'track-main-subs-{{ forloop.counter }}')" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; cursor: pointer;">
+                                                    View Files
+                                                </button>
+                                            </div>
+                                            <div id="track-main-subs-{{ forloop.counter }}" style="display: none;">
+                                                {% for sub in rec.submissions_list %}
+                                                <div style="padding: 10px 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; margin-bottom: 8px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                                    <div>
+                                                        <span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 800; margin-right: 6px;">Attempt #{{ sub.attempt_number }}</span>
+                                                        <a href="{{ sub.submitted_file.url }}" target="_blank" style="font-weight: 800; color: #0284c7; text-decoration: none;">{{ sub.file_name }}</a>
+                                                        {% if sub.notes %}<div style="font-size: 0.78rem; color: #475569; margin-top: 4px;">Note: {{ sub.notes }}</div>{% endif %}
+                                                    </div>
+                                                    <div style="font-size: 0.75rem; color: #64748b; font-weight: 700;">{{ sub.submitted_at|date:'M d, Y • g:i A' }}</div>
+                                                </div>
+                                                {% endfor %}
+                                            </div>
+                                            {% else %}
+                                            <span style="background: #fef3c7; color: #b45309; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
+                                                Opened ({{ rec.open_count }}x) &bull; Not Submitted
+                                            </span>
+                                            {% endif %}
+                                        {% elif rec.is_completed %}
                                         <span style="background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;">
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete
                                         </span>
@@ -3584,6 +3673,322 @@
 
             </div>
 
+        </div>
+
+        <!-- MINI ACTIVITIES SECTION (TEACHER) -->
+        <div id="section-mini-activities" class="db-section" style="display:none;">
+            <div class="db-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <div class="db-page-badge">Content</div>
+                    <h1 class="db-title">Mini Activities</h1>
+                    <p class="db-sub">Create and manage targeted mini activities with submission deadlines for your students.</p>
+                </div>
+                <div>
+                    <button type="button" class="db-btn green" onclick="openCreateMiniActivityModal()" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 800; border-radius: 50px; padding: 10px 22px; cursor: pointer; border: none;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>+ Add Mini Activity</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="db-card" style="margin-top: 20px; padding: 16px 22px; margin-bottom: 22px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1; flex-wrap: wrap; min-width: 260px;">
+                        <div style="position: relative; flex: 1; max-width: 380px; min-width: 200px;">
+                            <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #1e293b; display: flex; align-items: center;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="10.5" cy="10.5" r="7.5" /><line x1="16" y1="16" x2="21.5" y2="21.5" stroke-width="2.6" /></svg>
+                            </span>
+                            <input type="text" id="miniActSearchInput" placeholder="Search activities by title, grade, or section..."
+                                oninput="filterMiniActivities()"
+                                style="width: 100%; padding: 10px 16px 10px 40px; border-radius: 50px; border: 1.5px solid #cbd5e1; font-size: 0.88rem; font-family: 'Nunito', sans-serif; outline: none; box-sizing: border-box;">
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="font-size: 0.82rem; font-weight: 800; color: #475569;">Grade:</span>
+                            <select id="miniActGradeFilter" onchange="filterMiniActivities()" style="padding: 8px 14px; border-radius: 20px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.85rem; font-weight: 700; cursor: pointer; outline: none;">
+                                <option value="ALL">All Grades</option>
+                                <option value="Grade 1">Grade 1</option>
+                                <option value="Grade 2">Grade 2</option>
+                                <option value="Grade 3">Grade 3</option>
+                                <option value="Grade 4">Grade 4</option>
+                                <option value="Grade 5">Grade 5</option>
+                                <option value="Grade 6">Grade 6</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="miniActCountDisplay" style="font-size: 0.85rem; color: #64748b; font-weight: 700;">
+                        Showing {{ my_mini_activities|length }} of {{ my_mini_activities|length }} activit{{ my_mini_activities|length|pluralize:"y,ies" }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activities Grid -->
+            <div class="grid-cards" id="miniActivitiesGrid">
+                {% for act in my_mini_activities %}
+                <div class="content-card mini-act-card"
+                    data-grade="{{ act.grade_level }}"
+                    data-search="{{ act.title|lower }} {{ act.instructions|lower }} {{ act.grade_level|lower }} {{ act.section|lower }}"
+                    style="border-color: {% if act.is_past_due %}#fecaca{% else %}#bbf7d0{% endif %}; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                            <span class="db-badge green" style="font-weight: 800;">{{ act.grade_level }} &bull; {{ act.section }}</span>
+                            {% if act.is_past_due %}
+                            <span class="db-badge" style="background: #fee2e2; color: #b91c1c;">Past Due</span>
+                            {% else %}
+                            <span class="db-badge teal">Active</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="content-card-title" style="margin-bottom: 6px;">{{ act.title }}</div>
+                        <div class="content-card-meta" style="margin-bottom: 10px;">
+                            Due: <strong>{{ act.due_date|date:"M d, Y" }}</strong> at <strong>{{ act.due_time|time:"g:i A" }}</strong>
+                        </div>
+
+                        {% if act.instructions %}
+                        <p style="font-size: 0.84rem; color: var(--gray); margin-bottom: 12px; line-height: 1.45;">
+                            {{ act.instructions|truncatechars:100 }}
+                        </p>
+                        {% endif %}
+
+                        {% if act.activity_file %}
+                        <div style="margin-bottom: 12px;">
+                            <a href="{{ act.activity_file.url }}" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0284c7; font-size: 0.78rem; font-weight: 800; text-decoration: none;">
+                                📎 {{ act.activity_file_name|truncatechars:26 }}
+                            </a>
+                        </div>
+                        {% endif %}
+
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+                            <span style="background: #eff6ff; color: #1d4ed8; padding: 4px 10px; border-radius: 10px; font-size: 0.76rem; font-weight: 800;">
+                                Opened: {{ act.opened_students_count }}
+                            </span>
+                            <span style="background: #f0fdf4; color: #15803d; padding: 4px 10px; border-radius: 10px; font-size: 0.76rem; font-weight: 800;">
+                                Submitted: {{ act.submitted_students_count }} ({{ act.total_submissions_count }} file{{ act.total_submissions_count|pluralize }})
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="content-card-actions" style="flex-wrap: wrap; gap: 6px;">
+                        <button type="button" class="db-btn teal" style="padding: 6px 12px; font-size: 0.78rem; border: none; border-radius: 8px; cursor: pointer;"
+                            onclick="openSubmissionsDetailModal('{{ act.title|escapejs }} — Opens & Submissions', 'act-tracking-data-{{ act.pk }}')">
+                            Opens &amp; Submissions
+                        </button>
+                        <button type="button" class="db-btn-e" style="border: none; cursor: pointer;"
+                            onclick="openEditMiniActivityModal('{{ act.pk }}', '{{ act.title|escapejs }}', '{{ act.instructions|escapejs }}', '{{ act.grade_level|escapejs }}', '{{ act.section|escapejs }}', '{{ act.due_date|date:"Y-m-d" }}', '{{ act.due_time|time:"H:i" }}', '{{ act.activity_file_name|escapejs }}', '{% if act.activity_file %}{{ act.activity_file.url|escapejs }}{% endif %}')">
+                            Edit
+                        </button>
+                        <a href="javascript:void(0)" onclick="openActionModal('{% url "mini_activity_archive" act.pk %}', 'Archive Mini Activity?', '🗑️', 'You are about to archive &quot;<strong>{{ act.title|escapejs }}</strong>&quot;.', 'Yes, Archive!', true)" class="db-btn-d">Archive</a>
+                    </div>
+
+                    <!-- Hidden Tracking & Submissions Data for Modal -->
+                    <div id="act-tracking-data-{{ act.pk }}" style="display: none;">
+                        {% if act.student_rows %}
+                        {% for row in act.student_rows %}
+                        <div style="padding: 12px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 10px; background: #ffffff;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+                                <div>
+                                    <div style="font-weight: 800; color: #1e293b; font-size: 0.92rem;">
+                                        {{ row.student.get_full_name|default:row.student.username }}
+                                        <span style="font-size: 0.78rem; color: #64748b; font-weight: 700;">(@{{ row.student.username }})</span>
+                                    </div>
+                                    <div style="font-size: 0.76rem; color: #64748b; font-weight: 700;">
+                                        Opened {{ row.open_count }} time{{ row.open_count|pluralize }}
+                                        {% if row.last_opened_at %}&bull; Last opened {{ row.last_opened_at|date:'M d, Y • g:i A' }}{% endif %}
+                                    </div>
+                                </div>
+                                {% if row.submission_count > 0 %}
+                                <span style="background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 800;">
+                                    Submitted ({{ row.submission_count }} attempt{{ row.submission_count|pluralize }})
+                                </span>
+                                {% else %}
+                                <span style="background: #fef3c7; color: #b45309; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 800;">
+                                    Opened Only &bull; Not Submitted
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            {% if row.submissions %}
+                            <div style="background: #f8fafc; border-radius: 10px; padding: 8px 12px; border: 1px solid #f1f5f9;">
+                                {% for sub in row.submissions %}
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; {% if not forloop.last %}border-bottom: 1px solid #e2e8f0;{% endif %} flex-wrap: wrap; font-size: 0.82rem;">
+                                    <div>
+                                        <span style="background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 8px; font-size: 0.72rem; font-weight: 800; margin-right: 6px;">Attempt #{{ sub.attempt_number }}</span>
+                                        <a href="{{ sub.submitted_file.url }}" target="_blank" style="font-weight: 800; color: #0284c7; text-decoration: none;">{{ sub.file_name }}</a>
+                                        {% if sub.notes %}<div style="font-size: 0.76rem; color: #475569; margin-top: 2px;">Note: {{ sub.notes }}</div>{% endif %}
+                                    </div>
+                                    <div style="font-size: 0.74rem; color: #64748b; font-weight: 700;">{{ sub.submitted_at|date:'M d, Y • g:i A' }}</div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div style="text-align: center; padding: 30px; color: #94a3b8; font-weight: 700;">
+                            No students have opened or submitted this activity yet.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-state-card" style="grid-column: 1 / -1;">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <div class="empty-state-title">No Mini Activities Yet</div>
+                    <div class="empty-state-desc">Click "+ Add Mini Activity" to create an activity for your class section!</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- CREATE MINI ACTIVITY MODAL -->
+        <div id="createMiniActivityModal" class="privacy-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 9999; justify-content: center; align-items: center;" onclick="closeCreateMiniActivityModal()">
+            <div style="background: #ffffff; border-radius: 16px; width: 92%; max-width: 560px; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;" onclick="event.stopPropagation()">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px;">
+                    <div>
+                        <span style="background: #dcfce7; color: #15803d; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 800;">NEW MINI ACTIVITY</span>
+                        <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-top: 4px;">Create Mini Activity</h2>
+                    </div>
+                    <button type="button" onclick="closeCreateMiniActivityModal()" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: #64748b; font-size: 1.1rem;">✕</button>
+                </div>
+
+                <form method="POST" action="{% url 'mini_activity_create' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div style="margin-bottom: 14px;">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Activity Title <span style="color: #ef4444;">*</span></label>
+                        <input type="text" name="title" required placeholder="e.g., Paper Butterfly Craft Worksheet" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; box-sizing: border-box;">
+                    </div>
+
+                    <div style="margin-bottom: 14px;">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Instructions</label>
+                        <textarea name="instructions" rows="3" placeholder="Explain what students should do and submit..." style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; font-family: inherit; box-sizing: border-box;"></textarea>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Submission Date <span style="color: #ef4444;">*</span></label>
+                            <input type="date" name="due_date" id="createMiniActDueDate" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Submission Time <span style="color: #ef4444;">*</span></label>
+                            <input type="time" name="due_time" id="createMiniActDueTime" value="17:00" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; box-sizing: border-box;">
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Target Grade Level <span style="color: #ef4444;">*</span></label>
+                            <select name="grade_level" id="createMiniActGrade" required onchange="updateMiniActivitySectionDropdown('create')" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; background: #fff; box-sizing: border-box;">
+                                <option value="" disabled selected>Select Grade</option>
+                                <option value="Grade 1">Grade 1</option>
+                                <option value="Grade 2">Grade 2</option>
+                                <option value="Grade 3">Grade 3</option>
+                                <option value="Grade 4">Grade 4</option>
+                                <option value="Grade 5">Grade 5</option>
+                                <option value="Grade 6">Grade 6</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Target Section <span style="color: #ef4444;">*</span></label>
+                            <select name="section" id="createMiniActSection" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; background: #fff; box-sizing: border-box;">
+                                <option value="" disabled selected>Select Grade First</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 22px;">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Activity File (PDF, Image, Document)</label>
+                        <input type="file" name="activity_file" style="width: 100%; padding: 10px; border: 1.5px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; box-sizing: border-box;">
+                    </div>
+
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1.5px solid #f1f5f9; padding-top: 16px;">
+                        <button type="button" onclick="closeCreateMiniActivityModal()" style="padding: 10px 20px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #64748b; font-weight: 700; cursor: pointer;">Cancel</button>
+                        <button type="submit" class="db-btn green" style="padding: 10px 24px; border-radius: 8px; border: none; font-weight: 800; cursor: pointer;">Post Activity</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- EDIT MINI ACTIVITY MODAL -->
+        <div id="editMiniActivityModal" class="privacy-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 9999; justify-content: center; align-items: center;" onclick="closeEditMiniActivityModal()">
+            <div style="background: #ffffff; border-radius: 16px; width: 92%; max-width: 560px; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;" onclick="event.stopPropagation()">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px;">
+                    <div>
+                        <span style="background: #e0f2fe; color: #0284c7; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 800;">ACTIVITY EDITOR</span>
+                        <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-top: 4px;">Edit Mini Activity</h2>
+                    </div>
+                    <button type="button" onclick="closeEditMiniActivityModal()" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: #64748b; font-size: 1.1rem;">✕</button>
+                </div>
+
+                <form id="editMiniActivityForm" method="POST" action="" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div style="margin-bottom: 14px;">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Activity Title <span style="color: #ef4444;">*</span></label>
+                        <input type="text" name="title" id="editMiniActTitle" required style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; box-sizing: border-box;">
+                    </div>
+
+                    <div style="margin-bottom: 14px;">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Instructions</label>
+                        <textarea name="instructions" id="editMiniActInstructions" rows="3" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; font-family: inherit; box-sizing: border-box;"></textarea>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Submission Date <span style="color: #ef4444;">*</span></label>
+                            <input type="date" name="due_date" id="editMiniActDueDate" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Submission Time <span style="color: #ef4444;">*</span></label>
+                            <input type="time" name="due_time" id="editMiniActDueTime" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; box-sizing: border-box;">
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Target Grade Level <span style="color: #ef4444;">*</span></label>
+                            <select name="grade_level" id="editMiniActGrade" required onchange="updateMiniActivitySectionDropdown('edit')" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; background: #fff; box-sizing: border-box;">
+                                <option value="Grade 1">Grade 1</option>
+                                <option value="Grade 2">Grade 2</option>
+                                <option value="Grade 3">Grade 3</option>
+                                <option value="Grade 4">Grade 4</option>
+                                <option value="Grade 5">Grade 5</option>
+                                <option value="Grade 6">Grade 6</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Target Section <span style="color: #ef4444;">*</span></label>
+                            <select name="section" id="editMiniActSection" required style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem; background: #fff; box-sizing: border-box;">
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 22px;">
+                        <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">Activity File</label>
+                        <div id="editMiniActCurrentFileBox" style="display: none; margin-bottom: 8px; padding: 8px 12px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.82rem; justify-content: space-between; align-items: center;">
+                            <a id="editMiniActCurrentFileLink" href="#" target="_blank" style="font-weight: 800; color: #0284c7; text-decoration: none;"></a>
+                            <label style="display: inline-flex; align-items: center; gap: 4px; color: #dc2626; font-weight: 700; cursor: pointer;">
+                                <input type="checkbox" name="remove_activity_file" id="editMiniActRemoveFile" value="1"> Remove
+                            </label>
+                        </div>
+                        <input type="file" name="activity_file" style="width: 100%; padding: 10px; border: 1.5px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; box-sizing: border-box;">
+                    </div>
+
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1.5px solid #f1f5f9; padding-top: 16px;">
+                        <button type="button" onclick="closeEditMiniActivityModal()" style="padding: 10px 20px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #64748b; font-weight: 700; cursor: pointer;">Cancel</button>
+                        <button type="submit" class="db-btn teal" style="padding: 10px 24px; border-radius: 8px; border: none; font-weight: 800; cursor: pointer;">Save Activity</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- OPENS & SUBMISSIONS DETAIL MODAL (SHARED FOR MINI ACTIVITIES & TRACK RECORDS) -->
+        <div id="trackSubmissionsModal" class="privacy-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 10000; justify-content: center; align-items: center;" onclick="closeSubmissionsDetailModal()">
+            <div style="background: #ffffff; border-radius: 18px; width: 92%; max-width: 650px; padding: 26px; box-shadow: 0 20px 45px rgba(0,0,0,0.22); max-height: 85vh; display: flex; flex-direction: column;" onclick="event.stopPropagation()">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; margin-bottom: 16px;">
+                    <h2 id="trackSubmissionsModalTitle" style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0;">Submissions</h2>
+                    <button type="button" onclick="closeSubmissionsDetailModal()" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: #64748b; font-size: 1.1rem;">✕</button>
+                </div>
+                <div id="trackSubmissionsModalBody" style="overflow-y: auto; flex: 1; padding-right: 4px;"></div>
+            </div>
         </div>
 
         {% endif %}
@@ -5155,6 +5560,46 @@
                 </div>
 
             </div>
+
+            {% if role == 'TEACHER' %}
+            <div class="db-card" style="margin-bottom: 20px;">
+                <div class="db-card-head" style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3>Archived Mini Activities</h3>
+                    <div class="bulk-actions" style="display: none;" id="bulk-actions-mini_activity">
+                        <button class="db-btn-e" style="background:#e8faf0; color:#2ecc71; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:800; font-size:0.75rem;" onclick="submitBulkAction('table-archived-mini_activity', 'mini_activity', 'restore')">Restore Selected</button>
+                        <button class="db-btn-d" style="background:#ffebee; color:#e53935; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:800; font-size:0.75rem; margin-left:5px;" onclick="submitBulkAction('table-archived-mini_activity', 'mini_activity', 'delete')">Delete Selected</button>
+                    </div>
+                </div>
+                <table class="db-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;"><input type="checkbox" onchange="toggleSelectAll(this, 'table-archived-mini_activity')"></th>
+                            <th>Title</th>
+                            <th>Target Class</th>
+                            <th>Due Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-archived-mini_activity">
+                        {% for act in archived_mini_activities %}<tr>
+                            <td><input type="checkbox" class="select-item" value="{{ act.pk }}" onchange="updateBulkActionVisibility('table-archived-mini_activity', 'bulk-actions-mini_activity')"></td>
+                            <td>{{ act.title }}</td>
+                            <td>{{ act.grade_level }} &bull; {{ act.section }}</td>
+                            <td>{{ act.due_date|date:"M d, Y" }}</td>
+                            <td>
+                                <div class="db-actions">
+                                    <a href="javascript:void(0)" onclick="openActionModal('{% url "mini_activity_restore" act.pk %}', 'Undo Archive?', '↩️', 'You are about to restore mini activity &quot;<strong>{{ act.title|escapejs }}</strong>&quot;.', 'Yes, Restore!', false)" class="db-btn-e" style="background:#e8faf0; color:#2ecc71; text-decoration:none;">Undo Archive</a>
+                                    <a href="javascript:void(0)" onclick="openActionModal('{% url "mini_activity_permanent_delete" act.pk %}', 'Permanently Delete?', '🗑️', 'You are about to permanently delete &quot;<strong>{{ act.title|escapejs }}</strong>&quot;.', 'Yes, Delete permanently!', true)" class="db-btn-d">Permanently delete</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}<tr>
+                            <td colspan="5" class="db-empty">No archived mini activities.</td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
 
 
 
@@ -9030,6 +9475,146 @@
 
     function closePromoteIndividualModal() {
         const modal = document.getElementById('promoteIndividualModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    // -------------------------------------------------------------------------
+    // Teacher Mini Activities Functions
+    // -------------------------------------------------------------------------
+    function updateMiniActivitySectionDropdown(mode, preselectedSec = '') {
+        const gradeSelect = document.getElementById(mode === 'create' ? 'createMiniActGrade' : 'editMiniActGrade');
+        const sectionSelect = document.getElementById(mode === 'create' ? 'createMiniActSection' : 'editMiniActSection');
+        if (!gradeSelect || !sectionSelect) return;
+
+        const grade = gradeSelect.value;
+        const sections = GRADE_SECTIONS_MAP[grade] || [];
+        sectionSelect.innerHTML = '';
+
+        if (sections.length > 0) {
+            const defOpt = document.createElement('option');
+            defOpt.value = '';
+            defOpt.disabled = true;
+            defOpt.textContent = 'Select Section';
+            if (!preselectedSec) defOpt.selected = true;
+            sectionSelect.appendChild(defOpt);
+
+            sections.forEach(sec => {
+                const opt = document.createElement('option');
+                opt.value = sec;
+                opt.textContent = sec;
+                if (preselectedSec && preselectedSec.toUpperCase() === sec.toUpperCase()) {
+                    opt.selected = true;
+                }
+                sectionSelect.appendChild(opt);
+            });
+            sectionSelect.disabled = false;
+        } else {
+            const defOpt = document.createElement('option');
+            defOpt.value = '';
+            defOpt.disabled = true;
+            defOpt.selected = true;
+            defOpt.textContent = 'Select Grade First';
+            sectionSelect.appendChild(defOpt);
+            sectionSelect.disabled = true;
+        }
+    }
+
+    function openCreateMiniActivityModal() {
+        const modal = document.getElementById('createMiniActivityModal');
+        if (!modal) return;
+        const defaultGrade = "{{ teacher_default_grade|default:''|escapejs }}";
+        const gradeSel = document.getElementById('createMiniActGrade');
+        if (gradeSel && defaultGrade) {
+            gradeSel.value = defaultGrade;
+        } else if (gradeSel) {
+            gradeSel.value = '';
+        }
+        updateMiniActivitySectionDropdown('create');
+        const dateInp = document.getElementById('createMiniActDueDate');
+        if (dateInp && !dateInp.value) {
+            dateInp.value = new Date().toISOString().split('T')[0];
+        }
+        modal.style.display = 'flex';
+    }
+
+    function closeCreateMiniActivityModal() {
+        const modal = document.getElementById('createMiniActivityModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function openEditMiniActivityModal(id, title, instructions, grade, section, dueDate, dueTime, fileName, fileUrl) {
+        const modal = document.getElementById('editMiniActivityModal');
+        const form = document.getElementById('editMiniActivityForm');
+        if (!modal || !form) return;
+
+        form.action = `/dashboard/mini-activities/${id}/edit/`;
+        document.getElementById('editMiniActTitle').value = title || '';
+        document.getElementById('editMiniActInstructions').value = instructions || '';
+        document.getElementById('editMiniActDueDate').value = dueDate || '';
+        document.getElementById('editMiniActDueTime').value = dueTime || '';
+        document.getElementById('editMiniActGrade').value = grade || '';
+        updateMiniActivitySectionDropdown('edit', section);
+
+        const fileBox = document.getElementById('editMiniActCurrentFileBox');
+        const fileLink = document.getElementById('editMiniActCurrentFileLink');
+        const removeCb = document.getElementById('editMiniActRemoveFile');
+        if (removeCb) removeCb.checked = false;
+
+        if (fileName && fileUrl) {
+            fileLink.href = fileUrl;
+            fileLink.textContent = fileName;
+            fileBox.style.display = 'flex';
+        } else {
+            fileBox.style.display = 'none';
+        }
+        modal.style.display = 'flex';
+    }
+
+    function closeEditMiniActivityModal() {
+        const modal = document.getElementById('editMiniActivityModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function filterMiniActivities() {
+        const q = (document.getElementById('miniActSearchInput')?.value || '').trim().toLowerCase();
+        const gradeFilter = document.getElementById('miniActGradeFilter')?.value || 'ALL';
+        const cards = document.querySelectorAll('#miniActivitiesGrid .mini-act-card');
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            const g = card.getAttribute('data-grade') || '';
+            const s = (card.getAttribute('data-search') || '').toLowerCase();
+            const matchG = (gradeFilter === 'ALL' || g === gradeFilter);
+            const matchQ = (!q || s.includes(q));
+            if (matchG && matchQ) {
+                card.style.display = 'flex';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        const countDisplay = document.getElementById('miniActCountDisplay');
+        if (countDisplay) {
+            const noun = cards.length === 1 ? 'activity' : 'activities';
+            countDisplay.textContent = `Showing ${visibleCount} of ${cards.length} ${noun}`;
+        }
+    }
+
+    function openSubmissionsDetailModal(title, sourceContainerId) {
+        const modal = document.getElementById('trackSubmissionsModal');
+        const titleEl = document.getElementById('trackSubmissionsModalTitle');
+        const bodyEl = document.getElementById('trackSubmissionsModalBody');
+        const srcEl = document.getElementById(sourceContainerId);
+        if (!modal || !titleEl || !bodyEl) return;
+
+        titleEl.textContent = title || 'Submissions';
+        bodyEl.innerHTML = srcEl ? srcEl.innerHTML : '<p style="color: #94a3b8;">No records found.</p>';
+        modal.style.display = 'flex';
+    }
+
+    function closeSubmissionsDetailModal() {
+        const modal = document.getElementById('trackSubmissionsModal');
         if (modal) modal.style.display = 'none';
     }
 

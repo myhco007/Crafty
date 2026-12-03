@@ -1,0 +1,205 @@
+{% extends 'main/base.html' %}
+{% load static %}
+{% block title %}- {{ activity.title }}{% endblock %}
+
+{% block page_css %}
+<style>
+    .act-detail-wrap {
+        max-width: 880px;
+        margin: 40px auto;
+        padding: 0 20px 60px;
+    }
+
+    .act-detail-card {
+        background: #ffffff;
+        border-radius: 22px;
+        padding: 32px;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.05);
+        border: 2px solid #dcfce7;
+        margin-bottom: 24px;
+    }
+
+    .act-detail-title {
+        font-family: 'Fredoka One', cursive;
+        font-size: 2rem;
+        color: #166534;
+        margin: 8px 0 10px;
+    }
+
+    .act-meta-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .act-meta-pill {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 7px 14px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #334155;
+    }
+
+    .act-submit-btn {
+        background: var(--green, #2ecc71);
+        color: #ffffff;
+        border: none;
+        padding: 12px 28px;
+        border-radius: 28px;
+        font-weight: 800;
+        font-size: 0.96rem;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(46, 204, 113, 0.3);
+        transition: all 0.2s ease;
+    }
+
+    .act-submit-btn:hover {
+        background: #27ae60;
+        transform: translateY(-1px);
+    }
+
+    :root.dark-mode .act-detail-card {
+        background: #2d3748;
+        border-color: #4a5568;
+        color: #e2e8f0;
+    }
+
+    :root.dark-mode .act-detail-title {
+        color: #86efac;
+    }
+
+    :root.dark-mode .act-meta-pill {
+        background: #1a202c;
+        border-color: #4a5568;
+        color: #e2e8f0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="act-detail-wrap">
+    {% if messages %}
+    <div style="margin-bottom: 20px;">
+        {% for message in messages %}
+        <div style="padding: 12px 18px; border-radius: 12px; font-weight: 700; margin-bottom: 8px;
+            {% if message.tags == 'error' %}background: #fee2e2; color: #b91c1c; border: 1.5px solid #fecaca;
+            {% else %}background: #dcfce7; color: #166534; border: 1.5px solid #bbf7d0;{% endif %}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="act-detail-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            {% if is_target_student %}
+            <a href="{% url 'student_my_activities' %}" style="font-size: 0.88rem; font-weight: 800; color: #16a34a; text-decoration: none;">
+                &larr; Back to My Activities
+            </a>
+            {% else %}
+            <a href="/dashboard/#section-mini-activities" style="font-size: 0.88rem; font-weight: 800; color: #16a34a; text-decoration: none;">
+                &larr; Back to Dashboard
+            </a>
+            {% endif %}
+
+            {% if activity.is_past_due %}
+            <span style="background: #fee2e2; color: #b91c1c; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 800;">Past Due Date</span>
+            {% else %}
+            <span style="background: #dcfce7; color: #15803d; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 800;">Active Activity</span>
+            {% endif %}
+        </div>
+
+        <h1 class="act-detail-title">{{ activity.title }}</h1>
+
+        <div class="act-meta-bar">
+            <span class="act-meta-pill">Teacher: <strong>{{ activity.teacher_display_name }}</strong></span>
+            <span class="act-meta-pill">Target: <strong>{{ activity.grade_level }} &bull; Section {{ activity.section }}</strong></span>
+            <span class="act-meta-pill">Due: <strong>{{ activity.due_date|date:"M d, Y" }} at {{ activity.due_time|time:"g:i A" }}</strong></span>
+        </div>
+
+        {% if activity.instructions %}
+        <div style="background: #f8fafc; border-radius: 14px; border: 1.5px solid #e2e8f0; padding: 18px 20px; margin-bottom: 20px; color: #334155; font-size: 0.96rem; line-height: 1.6;">
+            <div style="font-size: 0.78rem; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 6px;">Instructions</div>
+            {{ activity.instructions|linebreaks }}
+        </div>
+        {% endif %}
+
+        {% if activity.activity_file %}
+        <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 14px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <div>
+                <div style="font-size: 0.78rem; font-weight: 800; color: #15803d; text-transform: uppercase;">Attached Activity File</div>
+                <div style="font-weight: 800; color: #1e293b; font-size: 0.95rem; margin-top: 2px;">{{ activity.activity_file_name }}</div>
+            </div>
+            <a href="{{ activity.activity_file.url }}" target="_blank" download style="background: #16a34a; color: #ffffff; padding: 9px 18px; border-radius: 20px; font-weight: 800; font-size: 0.85rem; text-decoration: none;">
+                Download / Open File
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if is_target_student %}
+    <div class="act-detail-card">
+        <h2 style="font-family: 'Fredoka One', cursive; color: #1e293b; font-size: 1.4rem; margin: 0 0 8px;">
+            {% if submissions %}Resubmit Your Work{% else %}Submit Your Work{% endif %}
+        </h2>
+        <p style="color: #64748b; font-size: 0.9rem; margin: 0 0 18px;">
+            {% if submissions %}
+            You have already submitted work for this activity. Uploading again adds a new attempt while keeping your previous submissions visible to Teacher {{ activity.teacher_display_name }}.
+            {% else %}
+            Upload your completed work file below to submit this activity.
+            {% endif %}
+        </p>
+
+        <form method="POST" action="{% url 'mini_activity_submit' activity.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">
+                    Work File <span style="color: #ef4444;">*</span>
+                </label>
+                <input type="file" name="submitted_file" required style="width: 100%; padding: 12px; border: 2px dashed #cbd5e1; border-radius: 14px; background: #f8fafc; box-sizing: border-box;">
+            </div>
+
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 800; color: #334155; margin-bottom: 6px;">
+                    Notes / Comments (Optional)
+                </label>
+                <textarea name="notes" rows="3" placeholder="Write any notes about your submission..." style="width: 100%; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; font-family: inherit; font-size: 0.92rem; box-sizing: border-box;"></textarea>
+            </div>
+
+            <button type="submit" class="act-submit-btn">
+                {% if submissions %}Upload Resubmission{% else %}Submit Activity{% endif %}
+            </button>
+        </form>
+
+        {% if submissions %}
+        <div style="margin-top: 28px; border-top: 2px dashed #e2e8f0; padding-top: 20px;">
+            <h3 style="font-size: 1rem; font-weight: 800; color: #334155; margin: 0 0 12px;">
+                Submission History ({{ submissions|length }})
+            </h3>
+            {% for sub in submissions %}
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 10px; flex-wrap: wrap;">
+                <div>
+                    <span style="background: #dcfce7; color: #15803d; padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 800; margin-right: 8px;">
+                        Attempt #{{ sub.attempt_number }}
+                    </span>
+                    <a href="{{ sub.submitted_file.url }}" target="_blank" style="font-weight: 800; color: #0284c7; text-decoration: none;">
+                        {{ sub.file_name }}
+                    </a>
+                    {% if sub.notes %}
+                    <div style="font-size: 0.82rem; color: #64748b; margin-top: 4px;">Note: {{ sub.notes }}</div>
+                    {% endif %}
+                </div>
+                <div style="font-size: 0.8rem; color: #64748b; font-weight: 700;">
+                    {{ sub.submitted_at|date:"M d, Y • g:i A" }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

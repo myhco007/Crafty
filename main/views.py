@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.core.mail import send_mail
 from main.email_utils import send_mail_async
 from .audit import log_audit_event
-from .models import AnimationVideo, AuditLog, Flipbook, Category, Announcement, Notification, VideoComment, FlipbookComment, UserProfile, StudentActivity, CalendarEvent, TeacherTask, PasswordResetCode, FlipbookQuiz, FlipbookQuestion, StudentQuizAttempt, FlipbookPageAudio, ContentTrackRecord, ValidStudent
+from .models import AnimationVideo, AuditLog, Flipbook, Category, Announcement, Notification, VideoComment, FlipbookComment, UserProfile, StudentActivity, CalendarEvent, TeacherTask, PasswordResetCode, FlipbookQuiz, FlipbookQuestion, StudentQuizAttempt, FlipbookPageAudio, ContentTrackRecord, ValidStudent, MiniActivity, MiniActivityTrackRecord, MiniActivitySubmission
 from .forms import AnimationVideoForm, FlipbookForm, AnnouncementForm, UserUpdateForm, UserProfileUpdateForm, CalendarEventForm, FlipbookQuizForm, FlipbookQuestionForm
 
 import urllib.request
@@ -104,8 +104,28 @@ def _save_page_audios(request, flipbook):
 
 
 
+def _get_student_pending_mini_activities(user):
+    """Return non-archived MiniActivity items for a student's grade/section not yet submitted."""
+    if not user.is_authenticated or not hasattr(user, 'profile'):
+        return MiniActivity.objects.none()
+    profile = user.profile
+    if profile.role != 'CLIENT' or not profile.grade_level or not (profile.section or '').strip():
+        return MiniActivity.objects.none()
+    return (
+        MiniActivity.objects.filter(
+            is_archived=False,
+            grade_level=profile.grade_level,
+            section__iexact=profile.section.strip(),
+        )
+        .exclude(submissions__student=user)
+        .select_related('teacher')
+        .order_by('-updated_at', '-created_at')
+    )
+
+
 def home(request):
     latest_announcement = None
+    pending_mini_activities = MiniActivity.objects.none()
     if request.user.is_authenticated:
         announcements = Announcement.objects.filter(is_active=True, is_archived=False)
         if hasattr(request.user, 'profile'):
@@ -116,11 +136,15 @@ def home(request):
                 if profile.grade_level:
                     grade_filter |= Q(grade=profile.grade_level)
                 announcements = announcements.filter(target_audience='Student').filter(grade_filter)
+                pending_mini_activities = _get_student_pending_mini_activities(request.user)
             elif profile.role == 'TEACHER':
                 announcements = announcements.filter(target_audience__in=['Student', 'Teacher'])
         latest_announcement = announcements.order_by('-created_at').first()
         
-    return render(request, 'main/home.html', {'latest_announcement': latest_announcement})
+    return render(request, 'main/home.html', {
+        'latest_announcement': latest_announcement,
+        'pending_mini_activities': pending_mini_activities,
+    })
 
 def about(request):
     return render(request, 'main/about.html')
@@ -154,6 +178,7 @@ def profile_view(request):
     is_student = hasattr(request.user, 'profile') and request.user.profile.role == 'CLIENT'
     level_info = request.user.profile.get_level_info() if is_student else None
     badges_info = request.user.profile.get_badges_info() if is_student else []
+    pending_activities_count = _get_student_pending_mini_activities(request.user).count() if is_student else 0
 
     context = {
         'u_form': u_form,
@@ -161,6 +186,7 @@ def profile_view(request):
         'level_info': level_info,
         'badges_info': badges_info,
         'is_student': is_student,
+        'pending_activities_count': pending_activities_count,
     }
     return render(request, 'main/profile.html', context)
 
@@ -1448,25 +1474,173 @@ def dashboard(request):
             'grade_latest_counts': grade_latest_counts,
         })
     else: # TEACHER
+        from collections import defaultdict
+        my_mini_activities_qs = (
+            MiniActivity.objects.filter(teacher=request.user, is_archived=False)
+            .prefetch_related('track_records__student__profile', 'submissions__student__profile')
+            .order_by('-created_at')
+        )
+        my_mini_activities = list(my_mini_activities_qs)
+        for act in my_mini_activities:
+            subs_by_student = defaultdict(list)
+            for sub in act.submissions.all():
+                subs_by_student[sub.student_id].append(sub)
+            for sid in subs_by_student:
+                subs_by_student[sid].sort(key=lambda s: (s.attempt_number, s.submitted_at), reverse=True)
+
+            tracks_by_student = {tr.student_id: tr for tr in act.track_records.all()}
+            all_student_ids_for_act = set(tracks_by_student.keys()) | set(subs_by_student.keys())
+
+            student_rows = []
+            for sid in all_student_ids_for_act:
+                tr = tracks_by_student.get(sid)
+                subs = subs_by_student.get(sid, [])
+                stu_obj = tr.student if tr else subs[0].student
+                student_rows.append({
+                    'student': stu_obj,
+                    'open_count': tr.open_count if tr else 0,
+                    'first_opened_at': tr.first_opened_at if tr else None,
+                    'last_opened_at': tr.last_opened_at if tr else (subs[-1].submitted_at if subs else None),
+                    'submissions': subs,
+                    'submission_count': len(subs),
+                    'latest_submission': subs[0] if subs else None,
+                })
+            student_rows.sort(
+                key=lambda r: r['last_opened_at'] or act.created_at,
+                reverse=True
+            )
+            act.opened_students_count = len(tracks_by_student)
+            act.submitted_students_count = len(subs_by_student)
+            act.total_submissions_count = sum(len(v) for v in subs_by_student.values())
+            act.student_rows = student_rows
+
         context = {
             'role': 'TEACHER',
             'role_display': 'Teacher',
             'my_videos':    AnimationVideo.objects.filter(author=request.user, is_archived=False),
             'my_flipbooks': Flipbook.objects.filter(author=request.user, is_archived=False),
+            'my_mini_activities': my_mini_activities,
             'archived_videos': AnimationVideo.objects.filter(author=request.user, is_archived=True).order_by('-created_at'),
             'archived_flipbooks': Flipbook.objects.filter(author=request.user, is_archived=True).order_by('-created_at'),
+            'archived_mini_activities': MiniActivity.objects.filter(teacher=request.user, is_archived=True).order_by('-created_at'),
             'archived_video_comments': VideoComment.objects.filter(video__author=request.user, is_archived=True).order_by('-created_at'),
             'archived_flipbook_comments': FlipbookComment.objects.filter(flipbook__author=request.user, is_archived=True).order_by('-created_at'),
             'categories':   Category.objects.all(),
             'calendar_events': CalendarEvent.objects.filter(author=request.user, is_archived=False).select_related('author', 'author__profile').order_by('date'),
             'archived_events': CalendarEvent.objects.filter(author=request.user, is_archived=True).select_related('author', 'author__profile').order_by('date'),
+            'grade_sections_json': json.dumps(GRADE_SECTIONS),
+            'teacher_default_grade': getattr(request.user.profile, 'grade_level', '') or '',
         }
 
-        # Teacher Track Records
+        def _get_student_group_meta(profile):
+            section_val = (profile.section or '').strip() if profile else ''
+            grade_level_val = (profile.grade_level or '').strip() if profile else ''
+            sec_match = re.match(r'^(\d+)-(\d+)$', section_val)
+            if sec_match:
+                g_num = int(sec_match.group(1))
+                s_num = int(sec_match.group(2))
+                return (
+                    f"{g_num}-{s_num}", f"grade_{g_num}", f"Grade {g_num}",
+                    f"Section {g_num}-{s_num}", f"Grade {g_num} • Section {g_num}-{s_num}",
+                    f"Section {g_num}-{s_num}", (1, g_num, s_num)
+                )
+            g_match = re.search(r'\d+', grade_level_val)
+            s_match = re.search(r'\d+', section_val)
+            g_num = int(g_match.group()) if g_match else None
+            s_num = int(s_match.group()) if s_match else None
+            if g_num and s_num:
+                return (
+                    f"{g_num}-{s_num}", f"grade_{g_num}", f"Grade {g_num}",
+                    f"Section {g_num}-{s_num}", f"Grade {g_num} • Section {g_num}-{s_num}",
+                    f"Section {g_num}-{s_num}", (1, g_num, s_num)
+                )
+            if g_num and section_val:
+                clean_sec = section_val.strip()
+                clean_sec_upper = clean_sec.upper()
+                sec_display = clean_sec if clean_sec.lower().startswith('section') else f"Section {clean_sec}"
+                sec_list = GRADE_SECTIONS.get(f"Grade {g_num}", [])
+                sec_idx = sec_list.index(clean_sec_upper) + 1 if clean_sec_upper in sec_list else 50
+                return (
+                    f"Grade {g_num} - {clean_sec_upper}", f"grade_{g_num}", f"Grade {g_num}",
+                    sec_display, f"Grade {g_num} • {sec_display}",
+                    sec_display, (1, g_num, sec_idx)
+                )
+            if g_num:
+                return (
+                    f"Grade {g_num}", f"grade_{g_num}", f"Grade {g_num}",
+                    f"Grade {g_num}", f"Grade {g_num}",
+                    f"Grade {g_num}", (1, g_num, 99)
+                )
+            return ('Others', 'others', 'Others', 'Other', 'Other Students', 'Others', (3, 99, 99))
+
+        # Teacher Track Records (Flipbooks, Videos, and Mini Activities)
         track_records_qs = ContentTrackRecord.objects.filter(
             Q(flipbook__author=request.user) | Q(video__author=request.user)
         ).select_related('student', 'student__profile', 'flipbook', 'video').order_by('-last_viewed_at')
-        
+
+        activity_tracks_qs = MiniActivityTrackRecord.objects.filter(
+            activity__teacher=request.user
+        ).select_related('student', 'student__profile', 'activity').order_by('-last_opened_at')
+
+        teacher_subs_qs = MiniActivitySubmission.objects.filter(
+            activity__teacher=request.user
+        ).select_related('student', 'activity').order_by('-attempt_number', '-submitted_at')
+
+        subs_lookup = defaultdict(list)
+        for sub in teacher_subs_qs:
+            subs_lookup[(sub.activity_id, sub.student_id)].append(sub)
+
+        unified_records = []
+        for rec in track_records_qs:
+            unified_records.append({
+                'record_type': 'flipbook' if rec.flipbook else 'video',
+                'student': rec.student,
+                'flipbook': rec.flipbook,
+                'video': rec.video,
+                'mini_activity': None,
+                'submissions_list': [],
+                'submission_count': 0,
+                'open_count': rec.view_count,
+                'is_completed': rec.is_completed,
+                'last_viewed_at': rec.last_viewed_at,
+            })
+
+        seen_activity_pairs = set()
+        for act_rec in activity_tracks_qs:
+            pair = (act_rec.activity_id, act_rec.student_id)
+            seen_activity_pairs.add(pair)
+            stu_subs = subs_lookup.get(pair, [])
+            unified_records.append({
+                'record_type': 'activity',
+                'student': act_rec.student,
+                'flipbook': None,
+                'video': None,
+                'mini_activity': act_rec.activity,
+                'submissions_list': stu_subs,
+                'submission_count': len(stu_subs),
+                'open_count': act_rec.open_count,
+                'is_completed': len(stu_subs) > 0,
+                'last_viewed_at': act_rec.last_opened_at,
+            })
+
+        for pair, stu_subs in subs_lookup.items():
+            if pair not in seen_activity_pairs and stu_subs:
+                latest_sub = stu_subs[0]
+                unified_records.append({
+                    'record_type': 'activity',
+                    'student': latest_sub.student,
+                    'flipbook': None,
+                    'video': None,
+                    'mini_activity': latest_sub.activity,
+                    'submissions_list': stu_subs,
+                    'submission_count': len(stu_subs),
+                    'open_count': 1,
+                    'is_completed': True,
+                    'last_viewed_at': latest_sub.submitted_at,
+                })
+
+        unified_records.sort(key=lambda r: r['last_viewed_at'], reverse=True)
+
         track_groups_raw = {}
         track_grade_counts = {
             'all': 0,
@@ -1481,67 +1655,10 @@ def dashboard(request):
         total_tracked_views = 0
         all_tracked_student_ids = set()
 
-        for rec in track_records_qs:
-            student = rec.student
+        for rec in unified_records:
+            student = rec['student']
             profile = getattr(student, 'profile', None)
-            section_val = (profile.section or '').strip() if profile else ''
-            grade_level_val = (profile.grade_level or '').strip() if profile else ''
-            
-            # Grouping by Section & Grade
-            sec_match = re.match(r'^(\d+)-(\d+)$', section_val)
-            if sec_match:
-                g_num = int(sec_match.group(1))
-                s_num = int(sec_match.group(2))
-                group_key = f"{g_num}-{s_num}"
-                grade_cat = f"grade_{g_num}"
-                grade_label = f"Grade {g_num}"
-                section_label = f"Section {g_num}-{s_num}"
-                display_title = f"Grade {g_num} • Section {g_num}-{s_num}"
-                badge_title = f"Section {g_num}-{s_num}"
-                sort_order = (1, g_num, s_num)
-            else:
-                g_match = re.search(r'\d+', grade_level_val)
-                s_match = re.search(r'\d+', section_val)
-                g_num = int(g_match.group()) if g_match else None
-                s_num = int(s_match.group()) if s_match else None
-                if g_num and s_num:
-                    group_key = f"{g_num}-{s_num}"
-                    grade_cat = f"grade_{g_num}"
-                    grade_label = f"Grade {g_num}"
-                    section_label = f"Section {g_num}-{s_num}"
-                    display_title = f"Grade {g_num} • Section {g_num}-{s_num}"
-                    badge_title = f"Section {g_num}-{s_num}"
-                    sort_order = (1, g_num, s_num)
-                elif g_num and section_val:
-                    clean_sec = section_val.strip()
-                    clean_sec_upper = clean_sec.upper()
-                    sec_display = clean_sec if clean_sec.lower().startswith('section') else f"Section {clean_sec}"
-                    sec_list = GRADE_SECTIONS.get(f"Grade {g_num}", [])
-                    sec_idx = sec_list.index(clean_sec_upper) + 1 if clean_sec_upper in sec_list else 50
-
-                    group_key = f"Grade {g_num} - {clean_sec_upper}"
-                    grade_cat = f"grade_{g_num}"
-                    grade_label = f"Grade {g_num}"
-                    section_label = sec_display
-                    display_title = f"Grade {g_num} • {sec_display}"
-                    badge_title = sec_display
-                    sort_order = (1, g_num, sec_idx)
-                elif g_num:
-                    group_key = f"Grade {g_num}"
-                    grade_cat = f"grade_{g_num}"
-                    grade_label = f"Grade {g_num}"
-                    section_label = f"Grade {g_num}"
-                    display_title = f"Grade {g_num}"
-                    badge_title = f"Grade {g_num}"
-                    sort_order = (1, g_num, 99)
-                else:
-                    group_key = 'Others'
-                    grade_cat = 'others'
-                    grade_label = 'Others'
-                    section_label = 'Other'
-                    display_title = 'Other Students'
-                    badge_title = 'Others'
-                    sort_order = (3, 99, 99)
+            group_key, grade_cat, grade_label, section_label, display_title, badge_title, sort_order = _get_student_group_meta(profile)
 
             if group_key not in track_groups_raw:
                 track_groups_raw[group_key] = {
@@ -1563,8 +1680,8 @@ def dashboard(request):
             g_dict['records'].append(rec)
             g_dict['student_ids'].add(student.id)
             g_dict['total_views'] += 1
-            if not g_dict['latest_date'] or rec.last_viewed_at > g_dict['latest_date']:
-                g_dict['latest_date'] = rec.last_viewed_at
+            if not g_dict['latest_date'] or rec['last_viewed_at'] > g_dict['latest_date']:
+                g_dict['latest_date'] = rec['last_viewed_at']
             
             total_tracked_views += 1
             all_tracked_student_ids.add(student.id)
@@ -1581,7 +1698,7 @@ def dashboard(request):
         track_grade_counts['all'] = len(all_tracked_student_ids)
 
         context.update({
-            'track_records': track_records_qs,
+            'track_records': unified_records,
             'track_record_groups': sorted_track_groups,
             'track_grade_counts': track_grade_counts,
             'total_tracked_students': len(all_tracked_student_ids),
@@ -2388,6 +2505,21 @@ def bulk_archive_action(request):
                 elif action == 'delete':
                     log_audit_event(request, 'delete', event, {'source': 'dashboard', 'bulk': True})
                     event.delete()
+            elif model_type == 'mini_activity':
+                if not is_staff_teacher and not is_admin:
+                    errors.append(f"Permission denied for Mini Activity ID {pk}")
+                    continue
+                act = get_object_or_404(MiniActivity, pk=pk)
+                if not is_admin and act.teacher != request.user:
+                    errors.append(f"Permission denied for Mini Activity ID {pk}")
+                    continue
+                if action == 'restore':
+                    act.is_archived = False
+                    act.save()
+                    log_audit_event(request, 'restore', act, {'source': 'dashboard', 'bulk': True})
+                elif action == 'delete':
+                    log_audit_event(request, 'delete', act, {'source': 'dashboard', 'bulk': True})
+                    act.delete()
             else:
                 return JsonResponse({'status': 'error', 'message': f'Unknown model type: {model_type}'}, status=400)
                 
@@ -3425,4 +3557,301 @@ def promote_students(request):
         messages.success(request, msg)
 
     return redirect('/dashboard/#section-promotion')
+
+
+# ====================================================
+# TEACHER MINI ACTIVITIES & STUDENT SUBMISSIONS
+# ====================================================
+
+def _parse_mini_activity_post(request):
+    from datetime import datetime
+    title = request.POST.get('title', '').strip()
+    instructions = request.POST.get('instructions', '').strip()
+    grade_level = request.POST.get('grade_level', '').strip()
+    section = request.POST.get('section', '').strip().upper()
+    due_date_str = request.POST.get('due_date', '').strip()
+    due_time_str = request.POST.get('due_time', '').strip()
+
+    if not title or not grade_level or not section or not due_date_str or not due_time_str:
+        return None, "Please fill in the title, grade level, section, submission date, and time."
+
+    if grade_level not in GRADE_SECTIONS or section not in [s.upper() for s in GRADE_SECTIONS[grade_level]]:
+        return None, f"Invalid Grade Level ({grade_level}) or Section ({section})."
+
+    try:
+        due_date = datetime.strptime(due_date_str, '%Y-%m-%d').date()
+        due_time = datetime.strptime(due_time_str, '%H:%M').time()
+    except ValueError:
+        return None, "Invalid date or time format."
+
+    return {
+        'title': title,
+        'instructions': instructions,
+        'grade_level': grade_level,
+        'section': section,
+        'due_date': due_date,
+        'due_time': due_time,
+    }, None
+
+
+@login_required(login_url='login')
+@user_passes_test(is_staff_or_teacher, login_url='home')
+def mini_activity_create(request):
+    if request.method != 'POST':
+        return redirect('/dashboard/#section-mini-activities')
+
+    data, err = _parse_mini_activity_post(request)
+    if err:
+        messages.error(request, err)
+        return redirect('/dashboard/#section-mini-activities')
+
+    act = MiniActivity.objects.create(
+        teacher=request.user,
+        title=data['title'],
+        instructions=data['instructions'],
+        grade_level=data['grade_level'],
+        section=data['section'],
+        due_date=data['due_date'],
+        due_time=data['due_time'],
+        activity_file=request.FILES.get('activity_file'),
+    )
+    log_audit_event(
+        request, 'create', act,
+        {'grade': act.grade_level, 'section': act.section},
+        target_label=f"Mini Activity: {act.title}"
+    )
+    messages.success(request, f"Mini Activity '{act.title}' posted for {act.grade_level} • Section {act.section}!")
+    return redirect('/dashboard/#section-mini-activities')
+
+
+@login_required(login_url='login')
+@user_passes_test(is_staff_or_teacher, login_url='home')
+def mini_activity_edit(request, pk):
+    act = get_object_or_404(MiniActivity, pk=pk)
+    if not is_super_admin(request.user) and act.teacher != request.user:
+        messages.error(request, "You do not have permission to edit this activity.")
+        return redirect('/dashboard/#section-mini-activities')
+
+    if request.method != 'POST':
+        return redirect('/dashboard/#section-mini-activities')
+
+    data, err = _parse_mini_activity_post(request)
+    if err:
+        messages.error(request, err)
+        return redirect('/dashboard/#section-mini-activities')
+
+    act.title = data['title']
+    act.instructions = data['instructions']
+    act.grade_level = data['grade_level']
+    act.section = data['section']
+    act.due_date = data['due_date']
+    act.due_time = data['due_time']
+    if request.FILES.get('activity_file'):
+        act.activity_file = request.FILES.get('activity_file')
+    elif request.POST.get('remove_activity_file') == '1' and act.activity_file:
+        act.activity_file.delete(save=False)
+        act.activity_file = None
+    act.save()
+
+    log_audit_event(
+        request, 'update', act,
+        {'grade': act.grade_level, 'section': act.section},
+        target_label=f"Mini Activity: {act.title}"
+    )
+    messages.success(request, f"Mini Activity '{act.title}' updated! Students in {act.grade_level} • {act.section} will be notified.")
+    return redirect('/dashboard/#section-mini-activities')
+
+
+@login_required(login_url='login')
+@user_passes_test(is_staff_or_teacher, login_url='home')
+def mini_activity_archive(request, pk):
+    act = get_object_or_404(MiniActivity, pk=pk)
+    if not is_super_admin(request.user) and act.teacher != request.user:
+        messages.error(request, "You do not have permission to archive this activity.")
+        return redirect('/dashboard/#section-mini-activities')
+
+    if request.method == 'POST':
+        act.is_archived = True
+        act.save()
+        log_audit_event(request, 'archive', act, {'source': 'dashboard'}, target_label=act.title)
+        messages.success(request, f"Mini Activity '{act.title}' moved to archive.")
+        return redirect('/dashboard/#section-mini-activities')
+
+    return render(request, 'main/confirm_delete.html', {'object': act})
+
+
+@login_required(login_url='login')
+@user_passes_test(is_staff_or_teacher, login_url='home')
+def mini_activity_restore(request, pk):
+    act = get_object_or_404(MiniActivity, pk=pk)
+    if not is_super_admin(request.user) and act.teacher != request.user:
+        messages.error(request, "You do not have permission to restore this activity.")
+        return redirect('/dashboard/#section-archive')
+
+    act.is_archived = False
+    act.save()
+    log_audit_event(request, 'restore', act, {'source': 'dashboard'}, target_label=act.title)
+    messages.success(request, f"Mini Activity '{act.title}' restored.")
+    return redirect('/dashboard/#section-archive')
+
+
+@login_required(login_url='login')
+@user_passes_test(is_staff_or_teacher, login_url='home')
+def mini_activity_permanent_delete(request, pk):
+    act = get_object_or_404(MiniActivity, pk=pk)
+    if not is_super_admin(request.user) and act.teacher != request.user:
+        messages.error(request, "You do not have permission to delete this activity.")
+        return redirect('/dashboard/#section-archive')
+
+    if request.method == 'POST':
+        log_audit_event(request, 'delete', act, {'source': 'dashboard'}, target_label=act.title)
+        act.delete()
+        messages.success(request, "Mini Activity permanently deleted.")
+        return redirect('/dashboard/#section-archive')
+
+    return render(request, 'main/confirm_delete.html', {'object': act, 'permanent': True})
+
+
+def _student_matches_activity(user, activity):
+    if not hasattr(user, 'profile'):
+        return False
+    prof = user.profile
+    if prof.role != 'CLIENT':
+        return False
+    return (
+        prof.grade_level == activity.grade_level
+        and (prof.section or '').strip().upper() == (activity.section or '').strip().upper()
+    )
+
+
+@login_required(login_url='login')
+def student_my_activities(request):
+    if not hasattr(request.user, 'profile') or request.user.profile.role != 'CLIENT':
+        return redirect('dashboard')
+
+    profile = request.user.profile
+    if profile.grade_level and (profile.section or '').strip():
+        activities = list(
+            MiniActivity.objects.filter(
+                is_archived=False,
+                grade_level=profile.grade_level,
+                section__iexact=profile.section.strip(),
+            )
+            .select_related('teacher')
+            .order_by('-updated_at', '-created_at')
+        )
+    else:
+        activities = []
+
+    all_subs = MiniActivitySubmission.objects.filter(
+        student=request.user,
+        activity__in=activities
+    ).order_by('-attempt_number', '-submitted_at')
+
+    from collections import defaultdict
+    subs_by_act = defaultdict(list)
+    for sub in all_subs:
+        subs_by_act[sub.activity_id].append(sub)
+
+    pending_count = 0
+    completed_count = 0
+    for act in activities:
+        subs = subs_by_act.get(act.id, [])
+        act.my_submissions = subs
+        act.is_submitted = len(subs) > 0
+        act.latest_submission = subs[0] if subs else None
+        if act.is_submitted:
+            completed_count += 1
+        else:
+            pending_count += 1
+
+    return render(request, 'main/my_activities.html', {
+        'activities': activities,
+        'pending_count': pending_count,
+        'completed_count': completed_count,
+    })
+
+
+@login_required(login_url='login')
+def mini_activity_detail(request, pk):
+    act = get_object_or_404(MiniActivity, pk=pk, is_archived=False)
+    is_owner_teacher = (act.teacher_id == request.user.id)
+    is_admin = is_super_admin(request.user)
+    is_target_student = _student_matches_activity(request.user, act)
+
+    if not (is_target_student or is_owner_teacher or is_admin):
+        messages.error(request, "You do not have access to this activity.")
+        return redirect('home')
+
+    # Record open in Track Records when student opens this activity
+    if is_target_student:
+        track_rec, created = MiniActivityTrackRecord.objects.get_or_create(
+            activity=act,
+            student=request.user,
+            defaults={'open_count': 1}
+        )
+        if not created:
+            track_rec.open_count += 1
+            track_rec.save(update_fields=['open_count', 'last_opened_at'])
+
+    submissions = MiniActivitySubmission.objects.filter(
+        activity=act,
+        student=request.user
+    ).order_by('-attempt_number', '-submitted_at') if is_target_student else []
+
+    return render(request, 'main/activity_detail.html', {
+        'activity': act,
+        'submissions': submissions,
+        'is_target_student': is_target_student,
+        'is_owner_teacher': is_owner_teacher or is_admin,
+    })
+
+
+@login_required(login_url='login')
+def mini_activity_submit(request, pk):
+    act = get_object_or_404(MiniActivity, pk=pk, is_archived=False)
+    if not _student_matches_activity(request.user, act):
+        messages.error(request, "You do not have permission to submit work for this activity.")
+        return redirect('home')
+
+    if request.method == 'POST':
+        uploaded_file = request.FILES.get('submitted_file')
+        notes = request.POST.get('notes', '').strip()
+
+        if not uploaded_file:
+            messages.error(request, "Please attach your work file before submitting.")
+            return redirect('mini_activity_detail', pk=act.pk)
+
+        # Preserve all previous submissions by creating a new submission attempt record
+        prev_count = MiniActivitySubmission.objects.filter(activity=act, student=request.user).count()
+        next_attempt = prev_count + 1
+
+        MiniActivitySubmission.objects.create(
+            activity=act,
+            student=request.user,
+            submitted_file=uploaded_file,
+            notes=notes,
+            attempt_number=next_attempt,
+        )
+
+        # Ensure track record exists when student submits
+        track_rec, created = MiniActivityTrackRecord.objects.get_or_create(
+            activity=act,
+            student=request.user,
+            defaults={'open_count': 1}
+        )
+        if not created:
+            track_rec.save(update_fields=['last_opened_at'])
+
+        if next_attempt == 1:
+            messages.success(request, f"Your work for '{act.title}' has been submitted!")
+        else:
+            messages.success(request, f"Resubmission (Attempt #{next_attempt}) uploaded! Your teacher can still view all previous attempts.")
+
+        next_url = request.POST.get('next', '').strip()
+        if next_url == 'my_activities':
+            return redirect('student_my_activities')
+        return redirect('mini_activity_detail', pk=act.pk)
+
+    return redirect('mini_activity_detail', pk=act.pk)
 
