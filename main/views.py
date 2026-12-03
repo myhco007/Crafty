@@ -1169,8 +1169,8 @@ def dashboard(request):
             'categories':       Category.objects.all(),
             'announcements':    Announcement.objects.filter(is_archived=False).order_by('-created_at'),
             'archived_announcements': Announcement.objects.filter(is_archived=True).order_by('-created_at'),
-            'calendar_events':  CalendarEvent.objects.filter(is_archived=False).select_related('author', 'author__profile').order_by('date'),
-            'archived_events':  CalendarEvent.objects.filter(is_archived=True).select_related('author', 'author__profile').order_by('date'),
+            'calendar_events':  CalendarEvent.objects.filter(is_archived=False).exclude(author__profile__role='TEACHER').select_related('author', 'author__profile').order_by('date'),
+            'archived_events':  CalendarEvent.objects.filter(is_archived=True).exclude(author__profile__role='TEACHER').select_related('author', 'author__profile').order_by('date'),
             'roster_students':  ValidStudent.objects.all().select_related('registered_user', 'registered_user__profile').order_by('grade_level', 'section', 'last_name', 'first_name'),
             'total_roster':     ValidStudent.objects.count(),
             'roster_registered': ValidStudent.objects.filter(is_registered=True).count(),
@@ -1458,8 +1458,8 @@ def dashboard(request):
             'archived_video_comments': VideoComment.objects.filter(video__author=request.user, is_archived=True).order_by('-created_at'),
             'archived_flipbook_comments': FlipbookComment.objects.filter(flipbook__author=request.user, is_archived=True).order_by('-created_at'),
             'categories':   Category.objects.all(),
-            'calendar_events': CalendarEvent.objects.filter(is_archived=False).select_related('author', 'author__profile').order_by('date'),
-            'archived_events': CalendarEvent.objects.filter(is_archived=True).select_related('author', 'author__profile').order_by('date'),
+            'calendar_events': CalendarEvent.objects.filter(author=request.user, is_archived=False).select_related('author', 'author__profile').order_by('date'),
+            'archived_events': CalendarEvent.objects.filter(author=request.user, is_archived=True).select_related('author', 'author__profile').order_by('date'),
         }
 
         # Teacher Track Records
@@ -2107,7 +2107,8 @@ def student_calendar(request):
             'type': 'video' if act.video else 'flipbook'
         })
         
-    calendar_events = CalendarEvent.objects.filter(is_archived=False)
+    # Only show school-wide/admin calendar events to students; teacher-created events are strictly private to that teacher
+    calendar_events = CalendarEvent.objects.filter(is_archived=False).exclude(author__profile__role='TEACHER')
     for evt in calendar_events:
         events.append({
             'title': evt.title,
@@ -2187,6 +2188,16 @@ def mark_completed(request):
 
 # Calendar Events CRUD
 
+def _can_manage_calendar_event(user, event):
+    """Teachers can only view/manage their own calendar events; admins only manage non-teacher events."""
+    is_teacher_author = bool(
+        event.author and hasattr(event.author, 'profile') and event.author.profile.role == 'TEACHER'
+    )
+    if is_super_admin(user):
+        return not is_teacher_author
+    return event.author_id == user.id
+
+
 @login_required(login_url='login')
 @user_passes_test(is_staff_or_teacher, login_url='home')
 def calendar_event_create(request):
@@ -2204,6 +2215,9 @@ def calendar_event_create(request):
 @user_passes_test(is_staff_or_teacher, login_url='home')
 def calendar_event_edit(request, pk):
     event = get_object_or_404(CalendarEvent, pk=pk)
+    if not _can_manage_calendar_event(request.user, event):
+        messages.error(request, 'You do not have permission to edit this calendar event.')
+        return redirect('/dashboard/#section-calendar')
     form = CalendarEventForm(request.POST or None, request.FILES or None, instance=event)
     if form.is_valid():
         updated_event = form.save()
@@ -2216,6 +2230,9 @@ def calendar_event_edit(request, pk):
 @user_passes_test(is_staff_or_teacher, login_url='home')
 def calendar_event_delete(request, pk):
     event = get_object_or_404(CalendarEvent, pk=pk)
+    if not _can_manage_calendar_event(request.user, event):
+        messages.error(request, 'You do not have permission to archive this calendar event.')
+        return redirect('/dashboard/#section-calendar')
     if request.method == 'POST':
         event.is_archived = True
         event.save()
@@ -2228,6 +2245,9 @@ def calendar_event_delete(request, pk):
 @user_passes_test(is_staff_or_teacher, login_url='home')
 def calendar_event_restore(request, pk):
     event = get_object_or_404(CalendarEvent, pk=pk)
+    if not _can_manage_calendar_event(request.user, event):
+        messages.error(request, 'You do not have permission to restore this calendar event.')
+        return redirect('/dashboard/#section-archive')
     event.is_archived = False
     event.save()
     log_audit_event(request, 'restore', event, {'source': 'dashboard'})
@@ -2238,6 +2258,9 @@ def calendar_event_restore(request, pk):
 @user_passes_test(is_staff_or_teacher, login_url='home')
 def calendar_event_permanent_delete(request, pk):
     event = get_object_or_404(CalendarEvent, pk=pk)
+    if not _can_manage_calendar_event(request.user, event):
+        messages.error(request, 'You do not have permission to delete this calendar event.')
+        return redirect('/dashboard/#section-archive')
     if request.method == 'POST':
         log_audit_event(request, 'delete', event, {'source': 'dashboard'})
         event.delete()
@@ -2350,11 +2373,14 @@ def bulk_archive_action(request):
                     log_audit_event(request, 'delete', user, {'source': 'dashboard', 'bulk': True}, target_label=user.username)
                     user.delete()
                     
-            elif model_type == 'calendar':
+            elif model_type in ('calendar', 'event'):
                 if not is_staff_teacher and not is_admin:
                     errors.append(f"Permission denied for Calendar Event ID {pk}")
                     continue
                 event = get_object_or_404(CalendarEvent, pk=pk)
+                if not _can_manage_calendar_event(request.user, event):
+                    errors.append(f"Permission denied for Calendar Event ID {pk}")
+                    continue
                 if action == 'restore':
                     event.is_archived = False
                     event.save()

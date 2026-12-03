@@ -762,6 +762,100 @@ class FlipbookUploadAndValidationTests(TestCase):
         self.assertTrue(updated.audio_file)
 
 
+class TeacherCalendarIsolationTests(TestCase):
+    def setUp(self):
+        from .models import CalendarEvent
+        self.client = Client()
+
+        self.super_admin = User.objects.create_superuser(
+            username='cal_admin',
+            password='super_password123',
+            email='cal_admin@gmail.com'
+        )
+        self.super_admin.profile.role = 'SUPER_ADMIN'
+        self.super_admin.profile.is_approved = True
+        self.super_admin.profile.save()
+
+        self.teacher_a = User.objects.create_user(
+            username='cal_teacher_a',
+            password='strong_pass123',
+            email='cal_teacher_a@gmail.com'
+        )
+        self.teacher_a.profile.role = 'TEACHER'
+        self.teacher_a.profile.is_approved = True
+        self.teacher_a.profile.save()
+
+        self.teacher_b = User.objects.create_user(
+            username='cal_teacher_b',
+            password='strong_pass123',
+            email='cal_teacher_b@gmail.com'
+        )
+        self.teacher_b.profile.role = 'TEACHER'
+        self.teacher_b.profile.is_approved = True
+        self.teacher_b.profile.save()
+
+        self.student = User.objects.create_user(
+            username='cal_student',
+            password='strong_pass123',
+            email='cal_student@gmail.com'
+        )
+        self.student.profile.role = 'CLIENT'
+        self.student.profile.is_approved = True
+        self.student.profile.save()
+
+        self.teacher_event = CalendarEvent.objects.create(
+            title='Teacher A Private Event',
+            description='Private lesson reminder',
+            date='2026-11-23',
+            event_type='Event',
+            author=self.teacher_a
+        )
+        self.admin_event = CalendarEvent.objects.create(
+            title='School Holiday Admin',
+            description='Official holiday',
+            date='2026-11-25',
+            event_type='Holiday',
+            author=self.super_admin
+        )
+
+    def test_teacher_event_hidden_from_student_admin_and_other_teacher(self):
+        # 1. Student sees admin event, NOT teacher event
+        self.client.force_login(self.student)
+        resp_student = self.client.get(reverse('calendar'))
+        self.assertEqual(resp_student.status_code, 200)
+        self.assertNotContains(resp_student, 'Teacher A Private Event')
+        self.assertContains(resp_student, 'School Holiday Admin')
+
+        # 2. Admin sees admin event, NOT teacher event
+        self.client.force_login(self.super_admin)
+        resp_admin = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp_admin.status_code, 200)
+        self.assertNotContains(resp_admin, 'Teacher A Private Event')
+        self.assertContains(resp_admin, 'School Holiday Admin')
+
+        # 3. Teacher A sees ONLY their own event
+        self.client.force_login(self.teacher_a)
+        resp_ta = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp_ta.status_code, 200)
+        self.assertContains(resp_ta, 'Teacher A Private Event')
+        self.assertNotContains(resp_ta, 'School Holiday Admin')
+
+        # 4. Teacher B sees neither Teacher A's event nor Admin's event
+        self.client.force_login(self.teacher_b)
+        resp_tb = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp_tb.status_code, 200)
+        self.assertNotContains(resp_tb, 'Teacher A Private Event')
+        self.assertNotContains(resp_tb, 'School Holiday Admin')
+
+        # 5. Teacher B and Admin cannot edit/archive Teacher A's event
+        edit_resp_tb = self.client.get(reverse('calendar_event_edit', kwargs={'pk': self.teacher_event.pk}))
+        self.assertRedirects(edit_resp_tb, '/dashboard/#section-calendar', fetch_redirect_response=False)
+
+        self.client.force_login(self.super_admin)
+        edit_resp_admin = self.client.get(reverse('calendar_event_edit', kwargs={'pk': self.teacher_event.pk}))
+        self.assertRedirects(edit_resp_admin, '/dashboard/#section-calendar', fetch_redirect_response=False)
+
+
 
 
 
