@@ -644,18 +644,6 @@
                             <span class="detail-label">Grade Level</span>
                             <span class="detail-value">
                                 {{ user.profile.grade_level|default:"Not specified" }}
-                                {% if user.profile.pending_grade %}
-                                <br><small
-                                    style="color: #d97706; font-size: 0.8rem; display: flex; align-items: center; margin-top: 4px;">
-                                    <svg style="margin-right: 4px;" width="14" height="14" viewBox="0 0 24 24"
-                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                        stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <polyline points="12 6 12 12 16 14"></polyline>
-                                    </svg>
-                                    Pending Request: {{ user.profile.pending_grade }}
-                                </small>
-                                {% endif %}
                             </span>
                         </div>
                     </div>
@@ -672,18 +660,6 @@
                             <span class="detail-label">Section</span>
                             <span class="detail-value">
                                 {{ user.profile.section|default:"Not specified" }}
-                                {% if user.profile.pending_section %}
-                                <br><small
-                                    style="color: #d97706; font-size: 0.8rem; display: flex; align-items: center; margin-top: 4px;">
-                                    <svg style="margin-right: 4px;" width="14" height="14" viewBox="0 0 24 24"
-                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                        stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <polyline points="12 6 12 12 16 14"></polyline>
-                                    </svg>
-                                    Pending Request: {{ user.profile.pending_section }}
-                                </small>
-                                {% endif %}
                             </span>
                         </div>
                     </div>
@@ -918,22 +894,6 @@
     }
 
     function submitProfileForm() {
-        const gradeSelect = document.getElementById('id_grade_level');
-        const currentGrade = "{{ user.profile.grade_level|default:''|escapejs }}";
-        if (gradeSelect && currentGrade) {
-            const extractGradeNum = (str) => {
-                const match = (str || '').match(/\d+/);
-                return match ? parseInt(match[0], 10) : 0;
-            };
-            const currentNum = extractGradeNum(currentGrade);
-            const selectedNum = extractGradeNum(gradeSelect.value);
-            if (currentNum > 0 && selectedNum > 0 && selectedNum < currentNum) {
-                alert('Downgrading your grade level is not allowed. You can only request an upgrade to higher grades.');
-                const modal = document.getElementById('save-confirm-modal');
-                if (modal) modal.style.display = 'none';
-                return;
-            }
-        }
         document.getElementById('edit-profile-form').submit();
     }
 
@@ -1044,100 +1004,6 @@
                     reader.readAsDataURL(this.files[0]);
                 }
             });
-        }
-
-        // Prevent grade level downgrade for student accounts
-        const gradeSelect = document.getElementById('id_grade_level');
-        const currentGrade = "{{ user.profile.grade_level|default:''|escapejs }}";
-
-        if (gradeSelect && currentGrade) {
-            const extractGradeNum = (str) => {
-                const match = (str || '').match(/\d+/);
-                return match ? parseInt(match[0], 10) : 0;
-            };
-
-            const currentNum = extractGradeNum(currentGrade);
-
-            if (currentNum > 0) {
-                Array.from(gradeSelect.options).forEach(opt => {
-                    const optVal = opt.value;
-                    const optNum = extractGradeNum(optVal);
-
-                    // If option is empty placeholder or lower grade level
-                    if (!optVal || (optNum > 0 && optNum < currentNum)) {
-                        opt.disabled = true;
-                        opt.style.color = '#94a3b8';
-                        opt.style.backgroundColor = '#f1f5f9';
-                        opt.style.cursor = 'not-allowed';
-                    }
-                });
-
-                // Extra safety: revert if user selects a lower grade via keyboard
-                gradeSelect.addEventListener('change', function () {
-                    const selectedNum = extractGradeNum(this.value);
-                    if (!this.value || (selectedNum > 0 && selectedNum < currentNum)) {
-                        this.value = currentGrade;
-                        alert('Downgrading your grade level is not allowed. You can only request an upgrade to higher grades.');
-                    }
-                });
-            }
-        }
-
-        // Dynamic Section options based on Grade level in Edit Profile
-        const GRADE_SECTIONS_DATA = {
-            'Grade 1': ['FAITHFUL', 'HELPFUL', 'SIMPLE', 'CHARMING', 'LOYAL', 'CAREFUL'],
-            'Grade 2': ['ADORABLE', 'FRIENDLY', 'JOYFUL', 'THOUGHTFUL', 'DELIGHTFUL'],
-            'Grade 3': ['SMART', 'PUNCTUAL', 'POLITE', 'HUMBLE', 'BLISSFUL'],
-            'Grade 4': ['RESILIENCE', 'HONEST', 'PERSEVERANCE', 'INNOVATIVE', 'OBEDIENT'],
-            'Grade 5': ['EAGER', 'AMIABLE', 'COURTEOUS', 'CHEERFUL'],
-            'Grade 6': ['RESPONSIBLE', 'EXCELLENT', 'COURAGEOUS', 'OPTIMISTIC']
-        };
-
-        const sectionSelect = document.getElementById('id_section');
-        const currentSection = "{{ user.profile.section|default:''|escapejs }}";
-        const pendingSection = "{{ user.profile.pending_section|default:''|escapejs }}";
-
-        function updateProfileSections(gradeVal) {
-            if (!sectionSelect) return;
-            sectionSelect.innerHTML = '';
-
-            const list = GRADE_SECTIONS_DATA[gradeVal];
-            const activeSection = pendingSection || currentSection;
-
-            if (list && list.length > 0) {
-                // If student currently has a section not in list (e.g. legacy "3-3"), keep it as an option labeled (Current)
-                if (activeSection && !list.includes(activeSection.toUpperCase())) {
-                    const legacyOpt = document.createElement('option');
-                    legacyOpt.value = activeSection;
-                    legacyOpt.textContent = activeSection + ' (Current)';
-                    legacyOpt.selected = true;
-                    sectionSelect.appendChild(legacyOpt);
-                }
-
-                list.forEach(secName => {
-                    const opt = document.createElement('option');
-                    opt.value = secName;
-                    opt.textContent = secName;
-                    if (activeSection && activeSection.toUpperCase() === secName.toUpperCase()) {
-                        opt.selected = true;
-                    }
-                    sectionSelect.appendChild(opt);
-                });
-                sectionSelect.disabled = false;
-            } else {
-                const opt = document.createElement('option');
-                opt.value = '';
-                opt.textContent = 'Select Grade First';
-                sectionSelect.appendChild(opt);
-                sectionSelect.disabled = true;
-            }
-        }
-
-        if (gradeSelect && sectionSelect) {
-            gradeSelect.addEventListener('change', function() {
-                updateProfileSections(this.value);
-            });
-            updateProfileSections(gradeSelect.value);
         }
     });
 </script>

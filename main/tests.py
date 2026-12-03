@@ -263,49 +263,34 @@ class AuditLogTests(TestCase):
         self.assertEqual(student.profile.section, 'SMART')
         self.assertFalse(student.profile.is_approved)
 
-    def test_student_section_change_requires_admin_approval(self):
+    def test_student_cannot_change_grade_or_section_via_profile(self):
         student = User.objects.create_user(
-            username='student_change_sec',
-            email='student_change_sec@gmail.com',
+            username='student_no_change',
+            email='student_no_change@gmail.com',
             password='strong_pass123'
         )
         student.profile.is_approved = True
         student.profile.role = 'CLIENT'
         student.profile.grade_level = 'Grade 3'
-        student.profile.section = '3-3'
+        student.profile.section = 'SMART'
         student.profile.save()
 
         self.client.force_login(student)
         response = self.client.post(
-            reverse('profile'),
+            reverse('edit_profile'),
             {
-                'username': 'student_change_sec',
-                'grade_level': 'Grade 3',
-                'section': 'SMART',
+                'username': 'student_no_change_updated',
+                'grade_level': 'Grade 4',
+                'section': 'RESILIENCE',
             }
         )
-        self.assertRedirects(response, reverse('profile'))
+        self.assertRedirects(response, reverse('edit_profile'))
+        student.refresh_from_db()
         student.profile.refresh_from_db()
-        self.assertEqual(student.profile.section, '3-3')
-        self.assertEqual(student.profile.pending_section, 'SMART')
-
-        # Admin approves section change
-        super_admin = User.objects.create_superuser(
-            username='admin_approver',
-            password='super_password123',
-            email='admin_approver@gmail.com'
-        )
-        super_admin.profile.role = 'SUPER_ADMIN'
-        super_admin.profile.save()
-        self.client.force_login(super_admin)
-
-        appr_response = self.client.post(
-            reverse('approve_grade', kwargs={'pk': student.pk}),
-            {}
-        )
-        self.assertRedirects(appr_response, '/dashboard/#section-pending')
-        student.profile.refresh_from_db()
+        self.assertEqual(student.username, 'student_no_change_updated')
+        self.assertEqual(student.profile.grade_level, 'Grade 3')
         self.assertEqual(student.profile.section, 'SMART')
+        self.assertIsNone(student.profile.pending_grade)
         self.assertIsNone(student.profile.pending_section)
 
     def test_approve_user_sends_email(self):

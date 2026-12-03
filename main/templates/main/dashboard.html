@@ -1246,7 +1246,7 @@
 
             Pending Approvals
 
-            {% if pending_users or pending_videos or pending_flipbooks or pending_grade_users %}
+            {% if pending_users or pending_videos or pending_flipbooks %}
 
             <span style="background: #e65100; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.7rem; margin-left: 5px; font-weight: bold;">!</span>
 
@@ -1484,7 +1484,7 @@
 
             
 
-            {% if pending_users or pending_videos or pending_flipbooks or pending_grade_users %}
+            {% if pending_users or pending_videos or pending_flipbooks %}
 
             <div class="pending-banner">
 
@@ -1922,7 +1922,7 @@
 
             
 
-            {% if not pending_users and not pending_videos and not pending_flipbooks and not pending_grade_users %}
+            {% if not pending_users and not pending_videos and not pending_flipbooks %}
 
             <div class="empty-state-card">
 
@@ -1945,9 +1945,6 @@
                     {% if accounts_has_latest and pending_users %}
                     <span class="subtab-warning-dot" id="subtab-dot-accounts" title="Has unviewed latest accounts">⚠️</span>
                     {% endif %}
-                </button>
-                <button class="pending-tab-btn" data-tab="grades" onclick="switchPendingSubTab('grades')">
-                    Grade &amp; Section Changes <span class="pending-tab-badge" id="badge-grades">{{ pending_grade_users|length }}</span>
                 </button>
                 <button class="pending-tab-btn" data-tab="videos" onclick="switchPendingSubTab('videos')">
                     Videos <span class="pending-tab-badge" id="badge-videos">{{ pending_videos|length }}</span>
@@ -2131,119 +2128,6 @@
                     {% endfor %}
                 </div>
             </div>
-
-            <!-- GRADE CHANGES SUBTAB -->
-
-            <div id="pending-subtab-grades" class="pending-subtab-content" style="display: none;">
-
-                <!-- Bulk Action Bar -->
-
-                <div class="bulk-action-bar" id="bulk-action-grade">
-
-                    <div style="display: flex; align-items: center; gap: 15px;">
-
-                        <span style="font-weight: 800; color: #4a5568; font-size: 1rem;"><span id="selected-count-grade">0</span> selected</span>
-
-                        <button onclick="selectAllInSection('grade', true)" style="background: transparent; border: 1px solid #cbd5e0; color: #4a5568; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: bold; cursor: pointer; transition: all 0.2s;">Select All</button>
-
-                        <button onclick="selectAllInSection('grade', false)" style="background: transparent; border: 1px solid #cbd5e0; color: #4a5568; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: bold; cursor: pointer; transition: all 0.2s;">Deselect All</button>
-
-                    </div>
-
-                    <div style="display: flex; gap: 8px;">
-
-                        <button onclick="triggerBulkAction('grade', 'approve')" class="approve-btn" style="margin: 0; padding: 8px 16px; border-radius: 12px; font-size: 0.9rem;">Approve Selected</button>
-
-                        <button onclick="triggerBulkAction('grade', 'deny')" class="reject-btn" style="margin: 0; padding: 8px 16px; border-radius: 12px; font-size: 0.9rem; margin-left: 0;">Deny Selected</button>
-
-                    </div>
-
-                </div>
-
-
-
-                <div class="kanban-board">
-
-                    {% for column_title, column_users in pending_grade_users_by_grade.items %}
-
-                    <div class="kanban-column">
-
-                        <div class="kanban-column-header">
-
-                            <h4 class="kanban-column-title">{{ column_title }}</h4>
-
-                            <span class="kanban-column-count">{{ column_users|length }}</span>
-
-                        </div>
-
-                        <div class="kanban-column-body">
-
-                            {% for pending_user in column_users %}
-
-                            <div class="compact-approval-card">
-
-                                <div class="card-checkbox-container">
-
-                                    <input type="checkbox" class="card-checkbox grade-checkbox" value="{{ pending_user.pk }}" onchange="updateSelectedCount('grade')">
-
-                                    <span class="pending-badge" style="background: #e0f2fe; color: #0369a1;">
-                                        {% if pending_user.profile.pending_grade and pending_user.profile.pending_section %}
-                                            Grade &amp; Section Change
-                                        {% elif pending_user.profile.pending_section %}
-                                            Section Change
-                                        {% else %}
-                                            Grade Change
-                                        {% endif %}
-                                    </span>
-
-                                </div>
-
-                                <div class="compact-approval-card-title" title="{{ pending_user.username }}">{{ pending_user.username }}</div>
-
-                                <div class="compact-approval-card-meta">Current: {{ pending_user.profile.grade_level|default:"None" }}{% if pending_user.profile.section %} • Sec: {{ pending_user.profile.section }}{% endif %}</div>
-
-                                <div class="compact-approval-card-meta" style="color: #d97706; font-weight: bold;">
-                                    Req: 
-                                    {% if pending_user.profile.pending_grade %}{{ pending_user.profile.pending_grade }}{% endif %}
-                                    {% if pending_user.profile.pending_grade and pending_user.profile.pending_section %} • {% endif %}
-                                    {% if pending_user.profile.pending_section %}Sec: {{ pending_user.profile.pending_section }}{% endif %}
-                                </div>
-
-                                <div class="compact-approval-card-meta" style="font-size: 0.72rem; color: #475569; margin-top: 3px;">🕒 Joined: {{ pending_user.date_joined|date:'F d, Y \a\t h:i A' }}</div>
-
-                                <div class="compact-approval-card-actions">
-
-                                    <button onclick="openDetailsModal('{{ pending_user.username|escapejs }}', '{{ pending_user.profile.grade_level|default:'Not specified'|escapejs }}', '{{ pending_user.date_joined|date:'F d, Y \a\t h:i A'|escapejs }}', '{{ pending_user.profile.lrn_number|default:''|escapejs }}', '{{ pending_user.profile.role|escapejs }}', '{{ pending_user.email|escapejs }}', '{% if pending_user.profile.faculty_id_image %}{{ pending_user.profile.faculty_id_image.url|escapejs }}{% endif %}', '{{ pending_user.profile.section|default:''|escapejs }}')" class="compact-btn compact-btn-details">Details</button>
-
-                                    <a href="javascript:void(0)" onclick="openActionModal('{% url "approve_grade" pending_user.pk %}', 'Approve Change?', '✅', 'Approve requested profile update for &quot;<strong>{{ pending_user.username }}</strong>&quot;?{% if pending_user.profile.pending_grade %}<br>Grade: <strong>{{ pending_user.profile.pending_grade }}</strong>{% endif %}{% if pending_user.profile.pending_section %}<br>Section: <strong>{{ pending_user.profile.pending_section }}</strong>{% endif %}', 'Yes, Approve!', false)" class="compact-btn compact-btn-approve">Approve</a>
-
-                                    <a href="javascript:void(0)" onclick="openActionModal('{% url "reject_grade" pending_user.pk %}', 'Reject Change?', '🚫', 'Reject requested profile update for &quot;<strong>{{ pending_user.username }}</strong>&quot;?', 'Yes, Reject!', true)" class="compact-btn compact-btn-deny">Reject</a>
-
-                                </div>
-
-                            </div>
-
-                            {% empty %}
-
-                            <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 0.75rem; border: 1.5px dashed rgba(0,0,0,0.03); border-radius: 8px;">
-
-                                Empty
-
-                            </div>
-
-                            {% endfor %}
-
-                        </div>
-
-                    </div>
-
-                    {% endfor %}
-
-                </div>
-
-            </div>
-
-
 
             <!-- VIDEOS SUBTAB -->
 
@@ -8111,14 +7995,19 @@
             btn.classList.remove('active');
         });
 
-        // Show selected subtab content
-        const targetSubtab = document.getElementById(`pending-subtab-${tabName}`);
+        // Show selected subtab content (fallback to accounts if removed/missing)
+        let targetSubtab = document.getElementById(`pending-subtab-${tabName}`);
+        let resolvedTab = tabName;
+        if (!targetSubtab) {
+            resolvedTab = 'accounts';
+            targetSubtab = document.getElementById('pending-subtab-accounts');
+        }
         if (targetSubtab) {
             targetSubtab.style.display = 'block';
         }
 
         // Add active class to selected tab button
-        const targetBtn = document.querySelector(`.pending-tab-btn[data-tab="${tabName}"]`);
+        const targetBtn = document.querySelector(`.pending-tab-btn[data-tab="${resolvedTab}"]`);
         if (targetBtn) {
             targetBtn.classList.add('active');
         }
@@ -8337,7 +8226,7 @@
             return;
         }
 
-        const tabs = ['accounts', 'grades', 'videos', 'flipbooks'];
+        const tabs = ['accounts', 'videos', 'flipbooks'];
         let selectedTab = 'accounts'; // fallback default
 
         for (const tab of tabs) {
